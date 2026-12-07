@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RiskFirst v2 — Visual Crypto Position Size Calculator &amp; Trade Journal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgBase: '#0B0F19',
+            bgCard: '#111827',
+            bgElevated: '#161F32',
+            borderSubtle: '#1F2937',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0F19;
+      color: #F3F4F6;
+      font-family: 'Inter', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1F2937;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374151;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: #1F2937;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #10B981;
+      cursor: pointer;
+      margin-top: -5px;
+      border: 2px solid #0B0F19;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #trade-chart-canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Confirmation Modal (Replaces native confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-[#111827] border border-[#1F2937] rounded-xl max-w-md w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-semibold text-white mb-2">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-gray-400 mb-6">Are you sure you want to proceed?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-300 bg-[#1F2937] hover:bg-gray-700 transition">Cancel</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-rose-600 hover:bg-rose-500 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-[#0B0F19]/90 backdrop-blur-md border-b border-[#1F2937]">
+    <div class="max-w-[1720px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none flex items-center gap-2">
+            <span>RiskFirst <span class="text-emerald-400 font-mono text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30">v2</span></span>
+            <span class="hidden md:inline text-gray-400 font-normal text-sm">— Visual Position Planner &amp; Journal</span>
+          </h1>
+          <p class="text-[11px] text-gray-500 mt-0.5 hidden sm:block">Drag entries, stops &amp; targets directly on the chart</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Quick Equity Badge -->
+      <div class="flex items-center gap-2 sm:gap-4">
+        <div class="hidden lg:flex items-center gap-2 bg-[#111827] border border-[#1F2937] px-3 py-1.5 rounded-lg">
+          <span class="text-xs text-gray-400">Account Equity:</span>
+          <span id="header-equity-badge" class="text-xs font-semibold text-emerald-400 tabular-nums">$10,000.00</span>
+        </div>
+
+        <nav class="flex items-center bg-[#111827] p-1 rounded-xl border border-[#1F2937]" role="tablist">
+          <button type="button" id="tab-btn-calculator" onclick="switchTab('calculator')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-[#1F2937] text-white shadow-sm">
+            Chart Calculator
+          </button>
+          <button type="button" id="tab-btn-journal" onclick="switchTab('journal')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
+            <span>Trade Journal</span>
+            <span id="journal-count-badge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-emerald-500/20 text-emerald-400 tabular-nums">0</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1720px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: VISUAL CHART CALCULATOR & PLANNER                 -->
+    <!-- ========================================================= -->
+    <div id="view-calculator" class="space-y-4">
+
+      <!-- TOP COMPACT ACCOUNT & RISK BAR -->
+      <section class="bg-[#111827] border border-[#1F2937] rounded-xl p-3 sm:p-3.5 shadow-lg">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+
+          <!-- Market Mode & Direction (3 cols) -->
+          <div class="md:col-span-3 bg-[#0B0F19] border border-[#1F2937] rounded-lg p-2 flex items-center justify-between gap-2">
+            <div class="inline-flex rounded-md bg-[#111827] p-0.5 border border-[#1F2937] shrink-0">
+              <button type="button" id="mode-spot-btn" onclick="setMarketMode('SPOT')" class="px-2.5 py-1.5 rounded text-xs font-semibold transition">SPOT</button>
+              <button type="button" id="mode-perp-btn" onclick="setMarketMode('PERPETUAL')" class="px-2.5 py-1.5 rounded text-xs font-semibold transition">PERP</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1 bg-[#111827] p-0.5 rounded-md border border-[#1F2937] flex-1">
+              <button type="button" id="dir-long-btn" onclick="setDirection('LONG')" class="py-1.5 rounded text-xs font-bold tracking-wide transition">LONG</button>
+              <button type="button" id="dir-short-btn" onclick="setDirection('SHORT')" class="py-1.5 rounded text-xs font-bold tracking-wide transition">SHORT</button>
+            </div>
+          </div>
+
+          <!-- Total Capital & Risk per Trade (5 cols) -->
+          <div class="md:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Total Capital -->
+            <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+              <label for="input-capital" class="text-xs text-gray-400 font-medium whitespace-nowrap">Capital</label>
+              <div class="relative flex-1 max-w-[140px]">
+                <span class="absolute left-2.5 top-1.5 text-gray-500 text-xs font-mono">$</span>
+                <input type="number" id="input-capital" value="10000" min="1" step="any" oninput="handleInputChange()"
+                  class="w-full bg-[#111827] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded-md pl-6 pr-2.5 py-1 text-xs font-bold text-white text-right tabular-nums" />
+              </div>
+            </div>
+
+            <!-- Risk per Trade (% or $) -->
+            <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-gray-400 font-medium">Risk</span>
+                <div class="inline-flex rounded bg-[#111827] p-0.5 border border-[#1F2937]">
+                  <button type="button" id="risk-mode-pct" onclick="setRiskMode('PCT')" class="px-1.5 py-0.5 rounded text-[10px] font-semibold transition">%</button>
+                  <button type="button" id="risk-mode-usd" onclick="setRiskMode('USD')" class="px-1.5 py-0.5 rounded text-[10px] font-semibold transition">$</button>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="relative w-16">
+                  <input type="number" id="input-risk-value" value="1.0" min="0.01" step="any" oninput="handleInputChange()"
+                    class="w-full bg-[#111827] border border-[#1F2937] focus:border-rose-500 focus:outline-none rounded-md px-1.5 pr-4 py-1 text-xs font-bold text-rose-400 text-right tabular-nums" />
+                  <span id="risk-unit-symbol" class="absolute right-1.5 top-1 text-gray-500 text-[11px] font-mono">%</span>
+                </div>
+                <span id="display-dollar-risk" class="text-xs font-bold text-rose-400 tabular-nums whitespace-nowrap">($100)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Leverage Slider & Quick Pills (4 cols) -->
+          <div id="leverage-container" class="md:col-span-4 bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-2 flex flex-col justify-center">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-gray-400 font-medium">Leverage</span>
+                <span id="spot-direction-hint" class="hidden text-[10px] text-amber-400">(Spot 1x)</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="handleLeverageInput(1)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">1x</button>
+                <button type="button" onclick="handleLeverageInput(3)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">3x</button>
+                <button type="button" onclick="handleLeverageInput(5)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">5x</button>
+                <button type="button" onclick="handleLeverageInput(10)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">10x</button>
+                <button type="button" onclick="handleLeverageInput(20)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">20x</button>
+                <button type="button" onclick="handleLeverageInput(50)" class="px-1.5 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] text-[10px] font-mono text-gray-300 transition">50x</button>
+                <div class="flex items-center ml-1">
+                  <input type="number" id="input-leverage" value="5" min="1" max="100" step="1" oninput="handleLeverageInput(this.value)"
+                    class="w-11 bg-[#111827] border border-[#1F2937] focus:border-amber-400 focus:outline-none rounded px-1 py-0.5 text-right text-xs font-bold text-amber-400 tabular-nums" />
+                  <span class="text-[11px] font-mono text-gray-400 ml-0.5">x</span>
+                </div>
+              </div>
+            </div>
+            <input type="range" id="slider-leverage" min="1" max="100" value="5" oninput="handleLeverageInput(this.value)" class="w-full h-2.5" />
+          </div>
+
+        </div>
+      </section>
+
+      <!-- MAIN WORKSPACE GRID: LEFT INTERACTIVE CHART (9 cols) + RIGHT STICKY SUMMARY (3 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- LEFT: INTERACTIVE DRAGGABLE PRICE CHART & FINE-TUNE STRIP -->
+        <div class="lg:col-span-8 xl:col-span-9 space-y-4">
+
+          <!-- Chart Card -->
+          <section class="bg-[#111827] border border-[#1F2937] rounded-xl overflow-hidden shadow-xl">
+
+            <!-- Clean, Balanced Chart Toolbar -->
+            <div class="px-3.5 py-2.5 border-b border-[#1F2937] bg-[#0B0F19]/80 flex flex-wrap items-center justify-between gap-3">
+              <!-- Left: Ticker Quick Selector + Custom Pair + Live Price Sync -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex rounded-lg bg-[#0B0F19] p-0.5 border border-[#1F2937]">
+                  <button type="button" onclick="selectTickerPreset('BTC')" data-ticker="BTC" class="ticker-pill px-2.5 py-1 rounded-md text-xs font-bold transition bg-[#1F2937] text-white">BTC</button>
+                  <button type="button" onclick="selectTickerPreset('ETH')" data-ticker="ETH" class="ticker-pill px-2.5 py-1 rounded-md text-xs font-bold transition text-gray-400 hover:text-white">ETH</button>
+                  <button type="button" onclick="selectTickerPreset('SOL')" data-ticker="SOL" class="ticker-pill px-2.5 py-1 rounded-md text-xs font-bold transition text-gray-400 hover:text-white">SOL</button>
+                  <button type="button" onclick="selectTickerPreset('SUI')" data-ticker="SUI" class="ticker-pill px-2.5 py-1 rounded-md text-xs font-bold transition text-gray-400 hover:text-white">SUI</button>
+                  <button type="button" onclick="selectTickerPreset('HYPE')" data-ticker="HYPE" class="ticker-pill px-2.5 py-1 rounded-md text-xs font-bold transition text-gray-400 hover:text-white">HYPE</button>
+                </div>
+
+                <input type="text" id="input-pair" value="BTC/USDT" placeholder="PAIR" oninput="handlePairTextChange(this.value)"
+                  class="w-24 bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded-lg px-2.5 py-1 text-xs font-bold text-white uppercase tracking-wide" />
+
+                <div class="flex items-center gap-1.5 bg-[#0B0F19] border border-[#1F2937] rounded-lg px-2.5 py-1">
+                  <span id="live-price-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Live Market Feed"></span>
+                  <span class="text-[11px] text-gray-400">Live:</span>
+                  <span class="text-xs text-gray-500 font-mono">$</span>
+                  <input type="number" id="input-market-price" value="90500" step="any" oninput="handleMarketPriceChange(this.value)"
+                    class="w-20 bg-transparent focus:outline-none text-xs font-bold text-amber-300 tabular-nums" />
+                  <button type="button" onclick="syncLivePriceAndSnap()" class="ml-0.5 px-2 py-0.5 rounded bg-[#1F2937] hover:bg-emerald-500/20 text-[10px] font-semibold text-emerald-300 transition" title="Fetch live market price & snap Entry/SL/TP levels around it">
+                    Sync
+                  </button>
+                </div>
+              </div>
+
+              <!-- Right: Clean View Switcher + Overlay Toggle + Auto-Fit -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex rounded-lg bg-[#0B0F19] p-0.5 border border-[#1F2937]">
+                  <button type="button" id="ws-mode-overlay" onclick="setChartWorkspaceMode('OVERLAY')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white transition">TV + Overlay</button>
+                  <button type="button" id="ws-mode-split" onclick="setChartWorkspaceMode('SPLIT')" class="px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white transition">Split</button>
+                  <button type="button" id="ws-mode-drag" onclick="setChartWorkspaceMode('DRAG_ONLY')" class="px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white transition">Ladder Only</button>
+                </div>
+
+                <button type="button" id="toggle-overlay-btn" onclick="toggleTvOverlay()" class="px-2.5 py-1 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition" title="Show/Hide Draggable Lines on TradingView">
+                  Lines: ON
+                </button>
+
+                <button type="button" onclick="autoFitChart(true)" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                  Auto-Fit
+                </button>
+              </div>
+            </div>
+
+            <!-- Unified Full-Size Real-Time TradingView Chart + Properly Aligned Interactive Drag Overlay -->
+            <div id="workspace-chart-grid" class="flex flex-col md:flex-row w-full bg-[#0B0F19]">
+
+              <!-- Full-Size Real-Time TradingView Advanced Chart + Transparent Draggable HUD Layer -->
+              <div id="tv-pane" class="w-full relative h-[520px] sm:h-[620px] lg:h-[660px] bg-[#0B0F19] overflow-hidden">
+                <div id="tradingview_widget_container" class="w-full h-full"></div>
+
+                <!-- Transparent HUD Overlay strictly aligned inside TradingView's candlestick plot area -->
+                <div id="tv-overlay-layer" class="absolute inset-0 pointer-events-none z-20 select-none">
+                  <!-- Shaded Risk & Reward Zones (aligned inside TV top/bottom bars and left/right axes) -->
+                  <div id="tv-overlay-zones" class="absolute top-[40px] bottom-[56px] left-[54px] right-[68px] pointer-events-none overflow-hidden rounded-sm"></div>
+                  <!-- Draggable Horizontal Level Handles (exact same bounding box as zones for 1:1 mouse mapping) -->
+                  <div id="tv-overlay-handles" class="absolute top-[40px] bottom-[56px] left-[54px] right-[68px] pointer-events-none"></div>
+
+                  <!-- Sleek Floating Scale & Calibration Dock inside bottom-left of TV plot -->
+                  <div class="absolute bottom-[64px] left-[64px] pointer-events-auto flex flex-wrap items-center gap-1.5 bg-[#111827]/95 border border-[#1F2937] rounded-lg px-2.5 py-1.5 backdrop-blur-md shadow-2xl text-[11px]">
+                    <span class="text-gray-300 hidden sm:inline">Drag <span class="text-sky-400 font-semibold">E1–E4</span>, <span class="text-rose-400 font-semibold">SL</span>, <span class="text-emerald-400 font-semibold">TP1–TP4</span></span>
+                    <span class="text-gray-600 hidden sm:inline">|</span>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="shiftChartY(1)" class="px-1.5 py-0.5 rounded bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-gray-300 font-mono transition" title="Nudge Overlay Scale Up">&uarr;</button>
+                      <button type="button" onclick="shiftChartY(-1)" class="px-1.5 py-0.5 rounded bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-gray-300 font-mono transition" title="Nudge Overlay Scale Down">&darr;</button>
+                      <button type="button" onclick="zoomChartY(0.84)" class="px-1.5 py-0.5 rounded bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-gray-300 font-mono transition" title="Zoom In Overlay Scale">+</button>
+                      <button type="button" onclick="zoomChartY(1.18)" class="px-1.5 py-0.5 rounded bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-gray-300 font-mono transition" title="Zoom Out Overlay Scale">&minus;</button>
+                    </div>
+                    <span class="text-gray-600">|</span>
+                    <button type="button" onclick="toggleScaleAlignPopover()" class="text-amber-300 hover:text-amber-200 font-semibold underline decoration-dotted">
+                      Match TV Y-Axis
+                    </button>
+                  </div>
+
+                  <!-- Popover to match TradingView's exact visible Top/Bottom price -->
+                  <div id="tv-scale-popover" class="hidden absolute bottom-[102px] left-[64px] pointer-events-auto bg-[#111827] border border-[#1F2937] rounded-xl p-3.5 shadow-2xl w-68 space-y-2.5 text-xs z-30">
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-white">Sync Overlay to TV Axis</span>
+                      <button type="button" onclick="toggleScaleAlignPopover(false)" class="text-gray-400 hover:text-white text-base leading-none">&times;</button>
+                    </div>
+                    <p class="text-[11px] text-gray-400 leading-snug">Enter the top &amp; bottom prices visible on TradingView's right axis to align lines 1:1.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="text-[10px] text-gray-400 block mb-0.5">TV Top Price</label>
+                        <input type="number" id="input-tv-scale-max" step="any" class="w-full bg-[#0B0F19] border border-[#1F2937] rounded px-2 py-1 text-xs text-white tabular-nums" />
+                      </div>
+                      <div>
+                        <label class="text-[10px] text-gray-400 block mb-0.5">TV Bottom Price</label>
+                        <input type="number" id="input-tv-scale-min" step="any" class="w-full bg-[#0B0F19] border border-[#1F2937] rounded px-2 py-1 text-xs text-white tabular-nums" />
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-1.5 pt-1">
+                      <button type="button" onclick="autoFitChart(true); toggleScaleAlignPopover(false);" class="px-2.5 py-1 rounded bg-[#1F2937] text-gray-300 text-[11px]">Auto-Fit</button>
+                      <button type="button" onclick="applyCustomScaleRange()" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold text-[11px]">Apply Scale</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Full-screen capture shield active ONLY while dragging a line so the TV iframe never steals mousemove events -->
+                <div id="drag-capture-shield" class="hidden fixed inset-0 z-50 cursor-ns-resize"></div>
+
+                <div id="tv-fallback-banner" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center p-6 text-center bg-[#0B0F19]">
+                  <p class="text-xs text-gray-400 mb-3">Unable to connect to TradingView widget stream in this environment.</p>
+                  <button type="button" onclick="setChartWorkspaceMode('DRAG_ONLY')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">
+                    Switch to Standalone Drag Ladder
+                  </button>
+                </div>
+              </div>
+
+              <!-- Optional Side / Standalone Drag Ladder Canvas (Used in Split or Ladder-Only Modes) -->
+              <div id="chart-wrapper" class="hidden w-full md:w-[275px] lg:w-[295px] shrink-0 relative h-[320px] sm:h-[580px] lg:h-[640px] bg-[#0B0F19]">
+                <canvas id="trade-chart-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+                <div class="absolute top-2.5 left-2.5 right-2 pointer-events-none flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-1 rounded-md bg-[#111827]/90 border border-[#1F2937] text-[10px] sm:text-[11px] text-gray-300 backdrop-blur-sm shadow">
+                    Drag <span class="text-sky-400 font-semibold">E1–E4</span>, <span class="text-rose-400 font-semibold">SL</span>, or <span class="text-emerald-400 font-semibold">TP1–TP4</span>
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Synced Fine-Tune Strip Below Chart -->
+            <div class="p-3.5 sm:p-4 bg-[#0B0F19]/60 border-t border-[#1F2937] space-y-3.5">
+
+              <!-- Top Row of Fine-Tune: Stop Loss + Quick Split Presets + Fee Preset -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#1F2937]/80">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <label for="input-sl" class="text-xs font-semibold text-rose-300">Stop Loss ($):</label>
+                  <div class="relative w-32">
+                    <span class="absolute left-2.5 top-1.5 text-rose-400/70 text-xs font-mono">$</span>
+                    <input type="number" id="input-sl" value="87750" min="0" step="any" oninput="handleInputChange()"
+                      class="w-full bg-[#111827] border border-rose-500/40 focus:border-rose-500 focus:outline-none rounded-lg pl-6 pr-2 py-1 text-xs font-bold text-white tabular-nums" />
+                  </div>
+                  <span id="sl-distance-badge" class="text-xs font-mono font-semibold text-rose-400 tabular-nums">-2.50%</span>
+                </div>
+
+                <!-- Quick Split Presets -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-[11px] text-gray-400">Split:</span>
+                  <button type="button" onclick="applyEntryPreset([100]); applyTPPreset([100]);" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">Single</button>
+                  <button type="button" onclick="applyEntryPreset([50,50]); applyTPPreset([50,50]);" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">50/50</button>
+                  <button type="button" onclick="applyEntryPreset([30,30,40]); applyTPPreset([40,30,30]);" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">3-Tier</button>
+                </div>
+
+                <!-- Fee Preset Pill -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-[11px] text-gray-400">Fee/Side:</span>
+                  <button type="button" onclick="applyFeePreset(0.02)" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">Maker 0.02%</button>
+                  <button type="button" onclick="applyFeePreset(0.05)" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">Taker 0.05%</button>
+                  <button type="button" onclick="applyFeePreset(0)" class="px-2 py-0.5 rounded bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-mono text-gray-300 transition">0%</button>
+                  <div class="relative w-16">
+                    <input type="number" id="input-fee" value="0.05" min="0" max="5" step="0.01" oninput="handleInputChange()"
+                      class="w-full bg-[#111827] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded px-1.5 pr-4 py-0.5 text-xs font-semibold text-gray-200 text-right tabular-nums" />
+                    <span class="absolute right-1.5 top-0.5 text-gray-500 text-[11px] font-mono">%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Two-Column Fine-Tune Cards: Entries (Left) & Take Profits (Right) -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <!-- Entries Fine-Tune -->
+                <div class="bg-[#111827]/90 border border-[#1F2937] rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-sky-400">Entry Levels (Synced w/ Chart)</span>
+                    <div class="flex items-center gap-1.5">
+                      <span id="entries-sum-badge" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 tabular-nums">100%</span>
+                      <button type="button" id="normalize-entries-btn" onclick="normalizeEntries()" class="hidden px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/20 text-amber-300 hover:bg-amber-500/30">Fix 100%</button>
+                      <button type="button" id="add-entry-btn" onclick="addEntryRow()" class="px-2 py-0.5 rounded bg-[#1F2937] hover:bg-gray-700 text-[11px] text-gray-200">+ Entry</button>
+                    </div>
+                  </div>
+                  <div id="entries-list" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Take Profits Fine-Tune -->
+                <div class="bg-[#111827]/90 border border-[#1F2937] rounded-xl p-3">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-emerald-400">Take Profits (Synced w/ Chart)</span>
+                    <div class="flex items-center gap-1.5">
+                      <span id="tps-sum-badge" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 tabular-nums">100%</span>
+                      <button type="button" id="normalize-tps-btn" onclick="normalizeTPs()" class="hidden px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/20 text-amber-300 hover:bg-amber-500/30">Fix 100%</button>
+                      <button type="button" id="add-tp-btn" onclick="addTPRow()" class="px-2 py-0.5 rounded bg-[#1F2937] hover:bg-gray-700 text-[11px] text-gray-200">+ TP</button>
+                    </div>
+                  </div>
+                  <div id="tps-list" class="space-y-1.5"></div>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+        </div>
+
+        <!-- RIGHT STICKY RISK & ORDER SUMMARY CARD -->
+        <div class="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 space-y-4">
+
+          <!-- Automated Risk Management Guardrails Banner Area -->
+          <div id="guardrails-container" class="space-y-2"></div>
+
+          <!-- Primary Position Size & Risk Card -->
+          <section class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 sm:p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between border-b border-[#1F2937] pb-3">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Calculated Position Size</span>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span id="metric-coins" class="text-xl sm:text-2xl font-bold text-white tabular-nums">0.0000 BTC</span>
+                </div>
+                <div id="metric-notional" class="text-xs font-mono text-gray-400 tabular-nums">$0.00 Notional</div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <button type="button" onclick="copyPositionSize('coins')" class="px-2.5 py-1 rounded-lg bg-[#1F2937] hover:bg-gray-700 text-xs font-medium text-emerald-400 transition flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  Copy Qty
+                </button>
+                <button type="button" onclick="copyPositionSize('usd')" class="px-2.5 py-1 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-[11px] font-medium text-gray-300 transition">
+                  Copy USD
+                </button>
+              </div>
+            </div>
+
+            <!-- 2x2 Key Metrics Grid -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3">
+                <div class="flex items-center justify-between text-[11px] text-gray-400 mb-0.5">
+                  <span>Required Margin</span>
+                  <span id="metric-leverage-tag" class="font-mono text-amber-400">5x</span>
+                </div>
+                <div id="metric-margin" class="text-sm font-bold text-white tabular-nums">$0.00</div>
+                <div id="metric-margin-pct" class="text-[11px] text-gray-400 tabular-nums mt-0.5">0.0% of Capital</div>
+              </div>
+
+              <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3">
+                <div class="flex items-center justify-between text-[11px] text-gray-400 mb-0.5">
+                  <span>Max Loss at SL</span>
+                  <span id="metric-risk-pct" class="font-mono text-rose-400">1.00%</span>
+                </div>
+                <div id="metric-risk-usd" class="text-sm font-bold text-rose-400 tabular-nums">-$0.00</div>
+                <div id="metric-liq" class="text-[11px] text-gray-400 tabular-nums mt-0.5">Est. Liq: —</div>
+              </div>
+
+              <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3">
+                <div class="text-[11px] text-gray-400 mb-0.5">Projected Net Profit</div>
+                <div id="metric-net-profit" class="text-sm font-bold text-emerald-400 tabular-nums">+$0.00</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">Net of est. fees</div>
+              </div>
+
+              <div class="bg-[#0B0F19] border border-[#1F2937] rounded-lg p-3">
+                <div class="text-[11px] text-gray-400 mb-0.5">Blended R:R</div>
+                <div id="metric-rr" class="text-sm font-bold text-emerald-400 tabular-nums">0.00 R</div>
+                <div id="metric-avg-entry-mini" class="text-[11px] text-gray-400 tabular-nums mt-0.5">Avg: $0.00</div>
+              </div>
+            </div>
+
+            <!-- Compact Execution Breakdown (Entries & TPs) -->
+            <div class="space-y-2.5 pt-1">
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-400 mb-1.5">Entry Orders Breakdown</div>
+                <div id="compact-entries-breakdown" class="space-y-1 text-xs tabular-nums"></div>
+              </div>
+
+              <div class="pt-2 border-t border-[#1F2937]">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">Take Profit Breakdown</div>
+                <div id="compact-tps-breakdown" class="space-y-1 text-xs tabular-nums"></div>
+              </div>
+            </div>
+
+            <!-- Log Setup to Journal -->
+            <div class="pt-3 border-t border-[#1F2937] space-y-2.5">
+              <div class="flex items-center gap-2">
+                <input type="text" id="input-journal-notes" placeholder="Setup thesis / notes..."
+                  class="flex-1 bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded-lg px-3 py-2 text-xs text-white" />
+                <select id="input-journal-status" class="bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded-lg px-2 py-2 text-xs text-white">
+                  <option value="Planned">Planned</option>
+                  <option value="Active">Active</option>
+                </select>
+              </div>
+              <button type="button" onclick="saveTradeToJournal()" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Log Setup to Trade Journal
+              </button>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: TRADE JOURNAL & RECORD REVIEW                     -->
+    <!-- ========================================================= -->
+    <div id="view-journal" class="hidden space-y-6">
+
+      <!-- Sample Data Banner (Shown only when sample records exist) -->
+      <div id="sample-banner" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm text-amber-200">
+          <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold text-xs">Demo Data</span>
+          <span>Showing seeded sample trades so you can test filtering, status updates, and loading setups back into the calculator.</span>
+        </div>
+        <button type="button" onclick="clearSampleEntries()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition">
+          Clear Sample Entries
+        </button>
+      </div>
+
+      <!-- Performance & Discipline Summary Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+          <div class="text-xs text-gray-400 mb-1">Total Logged Setups</div>
+          <div id="stat-total-setups" class="text-xl font-bold text-white tabular-nums">0</div>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+          <div class="text-xs text-gray-400 mb-1">Active Trades</div>
+          <div id="stat-active-trades" class="text-xl font-bold text-amber-400 tabular-nums">0</div>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+          <div class="text-xs text-gray-400 mb-1">Win Rate (Closed)</div>
+          <div id="stat-win-rate" class="text-xl font-bold text-white tabular-nums">0.0%</div>
+        </div>
+        <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+          <div class="text-xs text-gray-400 mb-1">Net Realized PnL</div>
+          <div id="stat-net-pnl" class="text-xl font-bold text-emerald-400 tabular-nums">$0.00</div>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-[#111827] border border-[#1F2937] rounded-xl p-4">
+          <div class="text-xs text-gray-400 mb-1">Avg Planned R:R</div>
+          <div id="stat-avg-rr" class="text-xl font-bold text-blue-400 tabular-nums">0.00 R</div>
+        </div>
+      </div>
+
+      <!-- Filter, Search & Export Controls -->
+      <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Status Pills -->
+        <div class="flex flex-wrap items-center gap-1.5" id="status-filter-pills">
+          <button type="button" onclick="setJournalStatusFilter('All')" data-status="All" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white">All</button>
+          <button type="button" onclick="setJournalStatusFilter('Planned')" data-status="Planned" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white">Planned</button>
+          <button type="button" onclick="setJournalStatusFilter('Active')" data-status="Active" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white">Active</button>
+          <button type="button" onclick="setJournalStatusFilter('Won')" data-status="Won" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white">Won</button>
+          <button type="button" onclick="setJournalStatusFilter('Lost')" data-status="Lost" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white">Lost</button>
+          <button type="button" onclick="setJournalStatusFilter('Breakeven')" data-status="Breakeven" class="j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white">Breakeven</button>
+        </div>
+
+        <!-- Market Filter, Search & Export -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="journal-market-filter" onchange="renderJournal()" class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-emerald-500">
+            <option value="All">All Markets</option>
+            <option value="SPOT">Spot Only</option>
+            <option value="PERPETUAL">Perpetual Only</option>
+          </select>
+
+          <input type="text" id="journal-search-input" oninput="renderJournal()" placeholder="Search pair or notes..."
+            class="bg-[#0B0F19] border border-[#1F2937] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 w-44 sm:w-52" />
+
+          <button type="button" onclick="exportJournal('json')" class="px-3 py-1.5 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-xs font-medium text-gray-300 transition">
+            Export JSON
+          </button>
+          <button type="button" onclick="exportJournal('csv')" class="px-3 py-1.5 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-xs font-medium text-gray-300 transition">
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Journal Entries List -->
+      <div id="journal-entries-list" class="space-y-4"></div>
+
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // STATE, TICKER PRESETS & STORAGE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'riskfirst_crypto_journal_v2';
+
+    const TICKER_PRESETS = {
+      BTC: {
+        pair: 'BTC/USDT',
+        tvSymbol: 'BINANCE:BTCUSDT',
+        marketPrice: 90500,
+        slPrice: 87750,
+        entries: [{ price: 90500, alloc: 50 }, { price: 89200, alloc: 50 }],
+        tps: [{ price: 93800, alloc: 50 }, { price: 97200, alloc: 50 }]
+      },
+      ETH: {
+        pair: 'ETH/USDT',
+        tvSymbol: 'BINANCE:ETHUSDT',
+        marketPrice: 3150,
+        slPrice: 3020,
+        entries: [{ price: 3150, alloc: 50 }, { price: 3090, alloc: 50 }],
+        tps: [{ price: 3320, alloc: 50 }, { price: 3480, alloc: 50 }]
+      },
+      SOL: {
+        pair: 'SOL/USDT',
+        tvSymbol: 'BINANCE:SOLUSDT',
+        marketPrice: 185.0,
+        slPrice: 176.5,
+        entries: [{ price: 185.0, alloc: 50 }, { price: 181.0, alloc: 50 }],
+        tps: [{ price: 196.0, alloc: 50 }, { price: 208.0, alloc: 50 }]
+      },
+      SUI: {
+        pair: 'SUI/USDT',
+        tvSymbol: 'BINANCE:SUIUSDT',
+        marketPrice: 3.45,
+        slPrice: 3.28,
+        entries: [{ price: 3.45, alloc: 50 }, { price: 3.36, alloc: 50 }],
+        tps: [{ price: 3.72, alloc: 50 }, { price: 3.98, alloc: 50 }]
+      },
+      HYPE: {
+        pair: 'HYPE/USDT',
+        tvSymbol: 'BYBIT:HYPEUSDT',
+        marketPrice: 24.50,
+        slPrice: 23.10,
+        entries: [{ price: 24.50, alloc: 50 }, { price: 23.85, alloc: 50 }],
+        tps: [{ price: 26.80, alloc: 50 }, { price: 29.00, alloc: 50 }]
+      }
+    };
+
+    let calcState = {
+      marketMode: 'PERPETUAL', // 'SPOT' | 'PERPETUAL'
+      direction: 'LONG',       // 'LONG' | 'SHORT'
+      pair: 'BTC/USDT',
+      marketPrice: 90500,
+      capital: 10000,
+      riskMode: 'PCT',         // 'PCT' | 'USD'
+      riskValue: 1.0,
+      leverage: 5,
+      feePct: 0.05,            // per side %
+      slPrice: 87750,
+      entries: [
+        { price: 90500, alloc: 50 },
+        { price: 89200, alloc: 50 }
+      ],
+      tps: [
+        { price: 93800, alloc: 50 },
+        { price: 97200, alloc: 50 }
+      ]
+    };
+
+    let journalEntries = [];
+    let journalStatusFilter = 'All';
+    let lastCalcMetrics = null;
+
+    let chartState = {
+      workspaceMode: 'OVERLAY', // 'OVERLAY' | 'SPLIT' | 'DRAG_ONLY'
+      overlayVisible: true,
+      style: 'CANDLE',          // 'CANDLE' | 'LINE'
+      currentTvSymbol: 'BINANCE:BTCUSDT',
+      minPrice: 85500,
+      maxPrice: 99000,
+      candles: [],
+      draggingTarget: null,     // { type: 'SL' | 'ENTRY' | 'TP', index: number } | 'PAN_Y'
+      dragStartY: 0,
+      dragStartMin: 0,
+      dragStartMax: 0,
+      hoverY: null,
+      hoverX: null,
+      canvasWidth: 0,
+      canvasHeight: 0,
+      hitTargets: []
+    };
+
+    // =========================================================================
+    // FORMATTING, TOASTS & MODAL HELPERS
+    // =========================================================================
+    function getBaseSymbol(pair) {
+      const cleaned = (pair || 'BTC/USDT').trim().toUpperCase();
+      if (cleaned.includes(':')) {
+        const afterColon = cleaned.split(':')[1] || 'BTCUSDT';
+        return afterColon.replace(/(USDT|USDC|USD|PERP)$/, '') || 'BTC';
+      }
+      if (cleaned.includes('/')) return cleaned.split('/')[0] || 'BTC';
+      return cleaned.replace(/(USDT|USDC|USD|PERP)$/, '') || 'BTC';
+    }
+
+    function getPriceDecimals(price) {
+      const abs = Math.abs(price || 0);
+      if (abs >= 1000) return 1;
+      if (abs >= 100) return 2;
+      if (abs >= 1) return 3;
+      if (abs >= 0.01) return 4;
+      return 6;
+    }
+
+    function snapPriceValue(val, refPrice) {
+      const decimals = getPriceDecimals(refPrice || val);
+      const factor = Math.pow(10, decimals);
+      return Math.round(val * factor) / factor;
+    }
+
+    function formatPrice(val, refPrice) {
+      if (!isFinite(val)) return '$0.00';
+      const decimals = getPriceDecimals(refPrice || val);
+      return '$' + Number(val).toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function formatUSD(val, showSign = false) {
+      if (!isFinite(val)) return '$0.00';
+      const sign = showSign ? (val > 0 ? '+' : val < 0 ? '-' : '') : (val < 0 ? '-' : '');
+      return sign + '$' + Math.abs(val).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatQty(val) {
+      if (!isFinite(val) || val <= 0) return '0.0000';
+      if (val >= 1000) return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+      if (val >= 1) return val.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+      return val.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+    }
+
+    function showToast(message, type = 'emerald') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        emerald: 'bg-[#111827] border-emerald-500/50 text-emerald-300',
+        amber: 'bg-[#111827] border-amber-500/50 text-amber-300',
+        rose: 'bg-[#111827] border-rose-500/50 text-rose-300'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-2xl text-xs font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.emerald}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('confirm-cancel-btn').onclick = close;
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        close();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+    }
+
+    function copyToClipboard(text, label) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${label}: ${text}`, 'emerald');
+      } catch (err) {
+        showToast('Unable to copy to clipboard', 'rose');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // NAVIGATION TABS
+    // =========================================================================
+    function switchTab(tab) {
+      const calcView = document.getElementById('view-calculator');
+      const journalView = document.getElementById('view-journal');
+      const calcBtn = document.getElementById('tab-btn-calculator');
+      const journalBtn = document.getElementById('tab-btn-journal');
+
+      if (tab === 'calculator') {
+        calcView.classList.remove('hidden');
+        journalView.classList.add('hidden');
+        calcBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-[#1F2937] text-white shadow-sm';
+        journalBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200 flex items-center gap-1.5';
+        resizeCanvas();
+        drawTradeChart();
+      } else {
+        calcView.classList.add('hidden');
+        journalView.classList.remove('hidden');
+        journalBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-[#1F2937] text-white shadow-sm flex items-center gap-1.5';
+        calcBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200';
+        renderJournal();
+      }
+    }
+
+    // =========================================================================
+    // REAL-TIME TRADINGVIEW WIDGET & LIVE PRICE FEED
+    // =========================================================================
+    function resolveTradingViewSymbol(pairStr) {
+      const cleaned = (pairStr || 'BTC/USDT').trim().toUpperCase();
+      if (cleaned.includes(':')) return cleaned;
+      const base = getBaseSymbol(cleaned);
+      if (TICKER_PRESETS[base]?.tvSymbol) return TICKER_PRESETS[base].tvSymbol;
+      const quote = cleaned.includes('/') ? (cleaned.split('/')[1] || 'USDT') : 'USDT';
+      return `BINANCE:${base}${quote}`;
+    }
+
+    function initTradingViewWidget(tvSymbol, retries = 0) {
+      const container = document.getElementById('tradingview_widget_container');
+      const fallback = document.getElementById('tv-fallback-banner');
+      if (!container) return;
+
+      chartState.currentTvSymbol = tvSymbol;
+
+      if (typeof TradingView === 'undefined' || !TradingView.widget) {
+        if (retries < 12) {
+          setTimeout(() => initTradingViewWidget(tvSymbol, retries + 1), 300);
+        } else if (fallback) {
+          fallback.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (fallback) fallback.classList.add('hidden');
+      container.innerHTML = '';
+
+      try {
+        new TradingView.widget({
+          autosize: true,
+          symbol: tvSymbol,
+          interval: '15',
+          timezone: 'Etc/UTC',
+          theme: 'dark',
+          style: '1',
+          locale: 'en',
+          toolbar_bg: '#0B0F19',
+          backgroundColor: '#0B0F19',
+          gridColor: '#161F32',
+          enable_publishing: false,
+          hide_side_toolbar: false,
+          allow_symbol_change: true,
+          save_image: false,
+          container_id: 'tradingview_widget_container'
+        });
+      } catch (err) {
+        console.warn('TradingView widget init error:', err);
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    async function fetchLiveMarketPrice(pairStr, shouldSnapLevels = false) {
+      const base = getBaseSymbol(pairStr);
+      const dot = document.getElementById('live-price-dot');
+      let livePrice = null;
+
+      try {
+        const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${base}USDT`);
+        if (res.ok) {
+          const data = await res.json();
+          const p = parseFloat(data.price);
+          if (isFinite(p) && p > 0) livePrice = p;
+        }
+      } catch (_) {}
+
+      if (!livePrice) {
+        try {
+          const res = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${base}&tsyms=USDT`);
+          if (res.ok) {
+            const data = await res.json();
+            const p = parseFloat(data.USDT);
+            if (isFinite(p) && p > 0) livePrice = p;
+          }
+        } catch (_) {}
+      }
+
+      if (!livePrice) {
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        return null;
+      }
+
+      if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+
+      const prevPrice = calcState.marketPrice || livePrice;
+      const snappedLive = snapPriceValue(livePrice, livePrice);
+      calcState.marketPrice = snappedLive;
+      const mpInput = document.getElementById('input-market-price');
+      if (mpInput) mpInput.value = snappedLive;
+
+      if (shouldSnapLevels && prevPrice > 0) {
+        const ratio = snappedLive / prevPrice;
+        calcState.slPrice = snapPriceValue(calcState.slPrice * ratio, snappedLive);
+        document.getElementById('input-sl').value = calcState.slPrice;
+        calcState.entries = calcState.entries.map(e => ({
+          ...e,
+          price: snapPriceValue(e.price * ratio, snappedLive)
+        }));
+        calcState.tps = calcState.tps.map(t => ({
+          ...t,
+          price: snapPriceValue(t.price * ratio, snappedLive)
+        }));
+        renderLadderInputs();
+      }
+
+      chartState.candles = generateSyntheticCandles(snappedLive, calcState.direction);
+      recalculateAll(shouldSnapLevels);
+      return snappedLive;
+    }
+
+    async function syncLivePriceAndSnap() {
+      const price = await fetchLiveMarketPrice(calcState.pair, true);
+      if (price) {
+        showToast(`Synced ${calcState.pair} to live price ${formatPrice(price)}`, 'emerald');
+      } else {
+        showToast('Could not fetch live feed; enter price manually.', 'amber');
+      }
+    }
+
+    function setChartWorkspaceMode(mode) {
+      chartState.workspaceMode = mode;
+      const tvPane = document.getElementById('tv-pane');
+      const dragPane = document.getElementById('chart-wrapper');
+      const overlayLayer = document.getElementById('tv-overlay-layer');
+
+      const modes = {
+        OVERLAY: 'ws-mode-overlay',
+        SPLIT: 'ws-mode-split',
+        DRAG_ONLY: 'ws-mode-drag'
+      };
+      Object.entries(modes).forEach(([key, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.className = key === mode
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white transition';
+      });
+
+      if (mode === 'OVERLAY') {
+        tvPane.className = 'w-full relative h-[520px] sm:h-[620px] lg:h-[660px] bg-[#0B0F19] overflow-hidden';
+        dragPane.className = 'hidden';
+        if (overlayLayer) {
+          overlayLayer.classList.toggle('hidden', !chartState.overlayVisible);
+        }
+        renderTvOverlay();
+      } else if (mode === 'SPLIT') {
+        tvPane.className = 'flex-1 min-w-0 relative h-[420px] sm:h-[580px] lg:h-[640px] border-b md:border-b-0 md:border-r border-[#1F2937] bg-[#0B0F19] overflow-hidden';
+        dragPane.className = 'w-full md:w-[275px] lg:w-[295px] shrink-0 relative h-[320px] sm:h-[580px] lg:h-[640px] bg-[#0B0F19]';
+        if (overlayLayer) overlayLayer.classList.add('hidden');
+      } else {
+        tvPane.className = 'hidden';
+        dragPane.className = 'w-full relative h-[480px] sm:h-[620px] bg-[#0B0F19]';
+      }
+
+      if (mode !== 'OVERLAY') {
+        setTimeout(() => {
+          resizeCanvas();
+          drawTradeChart();
+        }, 30);
+      }
+    }
+
+    function toggleTvOverlay() {
+      chartState.overlayVisible = !chartState.overlayVisible;
+      const btn = document.getElementById('toggle-overlay-btn');
+      const overlayLayer = document.getElementById('tv-overlay-layer');
+      if (btn) {
+        btn.textContent = chartState.overlayVisible ? 'Lines: ON' : 'Lines: OFF';
+        btn.className = chartState.overlayVisible
+          ? 'px-2.5 py-1 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition'
+          : 'px-2.5 py-1 rounded-lg bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-gray-400 text-xs font-semibold transition';
+      }
+      if (overlayLayer && chartState.workspaceMode === 'OVERLAY') {
+        overlayLayer.classList.toggle('hidden', !chartState.overlayVisible);
+        if (chartState.overlayVisible) renderTvOverlay();
+      }
+    }
+
+    function shiftChartY(direction) {
+      const span = chartState.maxPrice - chartState.minPrice;
+      const delta = span * 0.08 * direction;
+      chartState.minPrice = Math.max(0.000001, chartState.minPrice + delta);
+      chartState.maxPrice = chartState.maxPrice + delta;
+      drawTradeChart();
+    }
+
+    function toggleScaleAlignPopover(forceState) {
+      const pop = document.getElementById('tv-scale-popover');
+      if (!pop) return;
+      const shouldShow = typeof forceState === 'boolean' ? forceState : pop.classList.contains('hidden');
+      if (shouldShow) {
+        document.getElementById('input-tv-scale-max').value = snapPriceValue(chartState.maxPrice, calcState.marketPrice);
+        document.getElementById('input-tv-scale-min').value = snapPriceValue(chartState.minPrice, calcState.marketPrice);
+        pop.classList.remove('hidden');
+      } else {
+        pop.classList.add('hidden');
+      }
+    }
+
+    function applyCustomScaleRange() {
+      const topVal = parseFloat(document.getElementById('input-tv-scale-max').value);
+      const botVal = parseFloat(document.getElementById('input-tv-scale-min').value);
+      if (isFinite(topVal) && isFinite(botVal) && topVal > botVal && botVal > 0) {
+        chartState.maxPrice = topVal;
+        chartState.minPrice = botVal;
+        drawTradeChart();
+        toggleScaleAlignPopover(false);
+        showToast('Aligned draggable overlay scale to TradingView Y-axis.', 'emerald');
+      } else {
+        showToast('Top price must be greater than bottom price.', 'rose');
+      }
+    }
+
+    // =========================================================================
+    // INTERACTIVE TRANSPARENT OVERLAY ON FULL TRADINGVIEW CHART
+    // =========================================================================
+    function renderTvOverlay() {
+      const overlayLayer = document.getElementById('tv-overlay-layer');
+      const zonesEl = document.getElementById('tv-overlay-zones');
+      const handlesEl = document.getElementById('tv-overlay-handles');
+      if (!overlayLayer || !zonesEl || !handlesEl) return;
+      if (chartState.workspaceMode !== 'OVERLAY' || !chartState.overlayVisible) return;
+
+      const rect = handlesEl.getBoundingClientRect();
+      const h = rect.height || 544;
+      const metrics = lastCalcMetrics;
+      const avgEntry = metrics && metrics.avgEntry > 0 ? metrics.avgEntry : (calcState.entries[0]?.price || calcState.marketPrice);
+
+      const clampY = (y) => Math.max(14, Math.min(h - 46, y));
+
+      // 1. Render Shaded Risk & Reward Zones inside TV's candlestick plot area
+      let zonesHtml = '';
+      if (avgEntry > 0 && calcState.slPrice > 0) {
+        const yAvg = clampY(priceToY(avgEntry, h));
+        const ySL = clampY(priceToY(calcState.slPrice, h));
+        const rTop = Math.min(yAvg, ySL);
+        const rH = Math.abs(ySL - yAvg);
+        if (rH > 2) {
+          zonesHtml += `<div style="top:${rTop}px;height:${rH}px;" class="absolute inset-x-0 bg-rose-500/[0.11] border-y border-rose-500/25"></div>`;
+        }
+      }
+
+      const tpPrices = calcState.tps.map(t => t.price).filter(p => p > 0);
+      if (avgEntry > 0 && tpPrices.length > 0) {
+        const extremeTP = calcState.direction === 'LONG' ? Math.max(...tpPrices) : Math.min(...tpPrices);
+        const yAvg = clampY(priceToY(avgEntry, h));
+        const yTP = clampY(priceToY(extremeTP, h));
+        const gTop = Math.min(yAvg, yTP);
+        const gH = Math.abs(yTP - yAvg);
+        if (gH > 2) {
+          zonesHtml += `<div style="top:${gTop}px;height:${gH}px;" class="absolute inset-x-0 bg-emerald-500/[0.10] border-y border-emerald-500/25"></div>`;
+        }
+      }
+
+      // Subtle dashed Avg Entry guide when multiple entries are active
+      if (calcState.entries.length > 1 && avgEntry > 0) {
+        const yAvg = clampY(priceToY(avgEntry, h));
+        zonesHtml += `<div style="top:${yAvg}px;" class="absolute inset-x-0 border-t border-dashed border-sky-300/45"></div>`;
+      }
+      zonesEl.innerHTML = zonesHtml;
+
+      // 2. Build Draggable Horizontal Level Bars with Smart Pill Anti-Collision
+      const levels = [];
+
+      // Take Profits
+      calcState.tps.forEach((tp, idx) => {
+        if (!isFinite(tp.price) || tp.price <= 0) return;
+        const tpInfo = metrics?.tpBreakdown?.[idx];
+        const pnlStr = tpInfo ? ` · ${formatUSD(tpInfo.netPnl, true)}` : '';
+        levels.push({
+          type: 'TP',
+          index: idx,
+          price: tp.price,
+          y: clampY(priceToY(tp.price, h)),
+          label: `TP${idx + 1} (${tp.alloc}%)${pnlStr}`,
+          priceTag: formatPrice(tp.price, calcState.marketPrice),
+          lineColor: 'bg-emerald-500',
+          pillClass: 'bg-[#064E3B]/95 border-emerald-400 text-emerald-50',
+          tagClass: 'bg-emerald-500 text-[#0B0F19]'
+        });
+      });
+
+      // Entries
+      calcState.entries.forEach((entry, idx) => {
+        if (!isFinite(entry.price) || entry.price <= 0) return;
+        const eInfo = metrics?.entryBreakdown?.[idx];
+        const usdStr = eInfo ? ` · ${formatUSD(eInfo.usd)}` : '';
+        levels.push({
+          type: 'ENTRY',
+          index: idx,
+          price: entry.price,
+          y: clampY(priceToY(entry.price, h)),
+          label: `E${idx + 1} (${entry.alloc}%)${usdStr}`,
+          priceTag: formatPrice(entry.price, calcState.marketPrice),
+          lineColor: 'bg-sky-400',
+          pillClass: 'bg-[#0C4A6E]/95 border-sky-400 text-sky-50',
+          tagClass: 'bg-sky-400 text-[#0B0F19]'
+        });
+      });
+
+      // Stop Loss
+      if (calcState.slPrice > 0) {
+        const riskUsd = metrics ? formatUSD(-metrics.dollarRisk) : '';
+        levels.push({
+          type: 'SL',
+          index: 0,
+          price: calcState.slPrice,
+          y: clampY(priceToY(calcState.slPrice, h)),
+          label: `SL · ${riskUsd}`,
+          priceTag: formatPrice(calcState.slPrice, calcState.marketPrice),
+          lineColor: 'bg-rose-500',
+          pillClass: 'bg-[#881337]/95 border-rose-400 text-rose-50',
+          tagClass: 'bg-rose-500 text-white'
+        });
+      }
+
+      // Sort top-to-bottom and assign horizontal stagger slots if two pills are within 24px vertically
+      levels.sort((a, b) => a.y - b.y);
+      const staggerOffsets = ['ml-3', 'ml-48', 'ml-80', 'ml-24'];
+      levels.forEach((lvl, i) => {
+        if (i === 0) {
+          lvl.offsetClass = staggerOffsets[0];
+        } else {
+          const prev = levels[i - 1];
+          const closeVertically = Math.abs(lvl.y - prev.y) < 25;
+          lvl.offsetClass = closeVertically
+            ? staggerOffsets[(i % staggerOffsets.length)]
+            : staggerOffsets[0];
+        }
+      });
+
+      handlesEl.innerHTML = levels.map(lvl => `
+        <div data-drag-type="${lvl.type}" data-drag-index="${lvl.index}"
+          style="top:${lvl.y - 12}px;"
+          class="tv-drag-handle pointer-events-auto cursor-ns-resize absolute inset-x-0 h-6 flex items-center justify-between group">
+          <!-- Horizontal Line -->
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.5px] ${lvl.lineColor} opacity-85 group-hover:h-[2.5px] group-hover:opacity-100 transition-all"></div>
+
+          <!-- Staggered Interactive Pill -->
+          <div class="relative z-10 ${lvl.offsetClass} px-2.5 py-0.5 rounded-md border ${lvl.pillClass} shadow-lg backdrop-blur-sm flex items-center gap-1.5 text-[11px] font-semibold group-hover:scale-[1.02] transition-transform whitespace-nowrap">
+            <span class="opacity-75 tracking-tighter">&#8942;&#8942;</span>
+            <span>${lvl.label}</span>
+          </div>
+
+          <!-- Right Axis Edge Price Badge -->
+          <div class="relative z-10 px-2 py-0.5 rounded-l ${lvl.tagClass} font-mono font-bold text-[11px] shadow-md tabular-nums whitespace-nowrap">
+            ${lvl.priceTag}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function setupTvOverlayInteractions() {
+      const handlesEl = document.getElementById('tv-overlay-handles');
+      const shield = document.getElementById('drag-capture-shield');
+      if (!handlesEl || !shield) return;
+
+      let activeDrag = null;
+
+      const startDrag = (evt) => {
+        const handle = evt.target.closest('.tv-drag-handle');
+        if (!handle) return;
+        if (evt.cancelable) evt.preventDefault();
+
+        activeDrag = {
+          type: handle.dataset.dragType,
+          index: parseInt(handle.dataset.dragIndex, 10) || 0
+        };
+        shield.classList.remove('hidden');
+      };
+
+      const moveDrag = (evt) => {
+        if (!activeDrag) return;
+        if (evt.cancelable) evt.preventDefault();
+
+        const rect = handlesEl.getBoundingClientRect();
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        const y = clientY - rect.top;
+
+        const rawPrice = yToPrice(y, rect.height || 544);
+        const snapped = Math.max(0.000001, snapPriceValue(rawPrice, calcState.marketPrice));
+
+        if (activeDrag.type === 'SL') {
+          calcState.slPrice = snapped;
+          document.getElementById('input-sl').value = snapped;
+        } else if (activeDrag.type === 'ENTRY' && calcState.entries[activeDrag.index]) {
+          calcState.entries[activeDrag.index].price = snapped;
+          const inputEl = document.querySelector(`[data-entry-price="${activeDrag.index}"]`);
+          if (inputEl) inputEl.value = snapped;
+        } else if (activeDrag.type === 'TP' && calcState.tps[activeDrag.index]) {
+          calcState.tps[activeDrag.index].price = snapped;
+          const inputEl = document.querySelector(`[data-tp-price="${activeDrag.index}"]`);
+          if (inputEl) inputEl.value = snapped;
+        }
+
+        recalculateAll(false);
+      };
+
+      const endDrag = () => {
+        if (!activeDrag) return;
+        activeDrag = null;
+        shield.classList.add('hidden');
+      };
+
+      handlesEl.addEventListener('mousedown', startDrag);
+      handlesEl.addEventListener('touchstart', startDrag, { passive: false });
+
+      window.addEventListener('mousemove', moveDrag);
+      window.addEventListener('touchmove', moveDrag, { passive: false });
+
+      window.addEventListener('mouseup', endDrag);
+      window.addEventListener('touchend', endDrag);
+    }
+
+    // =========================================================================
+    // SYNTHETIC CANDLE DATA & INTERACTIVE CHART ENGINE
+    // =========================================================================
+    function generateSyntheticCandles(anchorPrice, direction = 'LONG') {
+      const base = anchorPrice > 0 ? anchorPrice : 90500;
+      const count = 52;
+      const candles = [];
+      let seed = Math.round(base * 100) % 9973 + (direction === 'LONG' ? 17 : 43);
+
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      const offsets = [];
+      let cur = 0;
+      for (let i = count - 1; i >= 0; i--) {
+        offsets[i] = cur;
+        const step = (rand() - 0.49) * 0.0085;
+        cur -= step;
+      }
+
+      for (let i = 0; i < count; i++) {
+        const close = base * (1 + offsets[i]);
+        const prevClose = i === 0 ? close * (1 + (rand() - 0.5) * 0.004) : candles[i - 1].close;
+        const open = prevClose;
+        const wickUp = Math.abs(rand()) * base * 0.0045;
+        const wickDown = Math.abs(rand()) * base * 0.0045;
+        const high = Math.max(open, close) + wickUp;
+        const low = Math.min(open, close) - wickDown;
+        candles.push({ open, high, low, close });
+      }
+      candles[count - 1].close = base;
+      candles[count - 1].high = Math.max(candles[count - 1].high, base);
+      candles[count - 1].low = Math.min(candles[count - 1].low, base);
+      return candles;
+    }
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('chart-wrapper');
+      const canvas = document.getElementById('trade-chart-canvas');
+      if (!wrapper || !canvas) return;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      chartState.canvasWidth = rect.width;
+      chartState.canvasHeight = rect.height;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+
+    function priceToY(price, height) {
+      const span = chartState.maxPrice - chartState.minPrice;
+      if (span <= 0) return height / 2;
+      const padTop = 26;
+      const padBottom = 26;
+      const usableH = Math.max(40, height - padTop - padBottom);
+      const ratio = (chartState.maxPrice - price) / span;
+      return padTop + ratio * usableH;
+    }
+
+    function yToPrice(y, height) {
+      const span = chartState.maxPrice - chartState.minPrice;
+      const padTop = 26;
+      const padBottom = 26;
+      const usableH = Math.max(40, height - padTop - padBottom);
+      const ratio = (y - padTop) / usableH;
+      return chartState.maxPrice - ratio * span;
+    }
+
+    function autoFitChart(redraw = true) {
+      const prices = [
+        calcState.marketPrice,
+        calcState.slPrice,
+        ...calcState.entries.map(e => e.price),
+        ...calcState.tps.map(t => t.price)
+      ].filter(p => isFinite(p) && p > 0);
+
+      if (prices.length === 0) return;
+      let minP = Math.min(...prices);
+      let maxP = Math.max(...prices);
+      const range = Math.max(maxP - minP, (calcState.marketPrice || 100) * 0.02);
+      chartState.minPrice = Math.max(0.000001, minP - range * 0.24);
+      chartState.maxPrice = maxP + range * 0.24;
+
+      if (redraw) drawTradeChart();
+    }
+
+    function zoomChartY(factor) {
+      const mid = (chartState.minPrice + chartState.maxPrice) / 2;
+      const halfSpan = ((chartState.maxPrice - chartState.minPrice) / 2) * factor;
+      chartState.minPrice = Math.max(0.000001, mid - halfSpan);
+      chartState.maxPrice = mid + halfSpan;
+      drawTradeChart();
+    }
+
+    function drawPricePill(ctx, xRight, yCenter, text, bgColor, textColor = '#FFFFFF', isBold = true) {
+      ctx.font = `${isBold ? '600' : '500'} 11px "JetBrains Mono", monospace`;
+      const padX = 7;
+      const w = ctx.measureText(text).width + padX * 2;
+      const h = 20;
+      const x = xRight - w - 4;
+      const y = yCenter - h / 2;
+
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 5);
+      ctx.fill();
+
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + w / 2, yCenter + 0.5);
+      return { x, y, w, h };
+    }
+
+    function drawHorizontalLevel(ctx, w, y, color, bgBadge, label, priceText, isDashed, targetMeta) {
+      const axisWidth = 86;
+      const plotRight = w - axisWidth;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = targetMeta && chartState.draggingTarget &&
+        chartState.draggingTarget.type === targetMeta.type &&
+        chartState.draggingTarget.index === targetMeta.index ? 2.5 : 1.5;
+      if (isDashed) ctx.setLineDash([5, 4]);
+
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(plotRight, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Left/Center draggable pill badge
+      ctx.font = '600 11px "Inter", sans-serif';
+      const textWidth = ctx.measureText(label).width;
+      const badgeW = Math.min(plotRight - 14, textWidth + 22);
+      const badgeH = 22;
+      const badgeX = plotRight < 280 ? 8 : Math.max(10, plotRight * 0.42 - badgeW / 2);
+      const badgeY = y - badgeH / 2;
+
+      ctx.fillStyle = bgBadge;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+      ctx.fill();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Drag grip dots
+      ctx.fillStyle = color;
+      ctx.fillRect(badgeX + 6, y - 3, 2, 2);
+      ctx.fillRect(badgeX + 6, y + 1, 2, 2);
+
+      ctx.fillStyle = '#F9FAFB';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, badgeX + 13, y + 0.5, badgeW - 18);
+
+      // Right axis price tag
+      drawPricePill(ctx, w, y, priceText, color, '#0B0F19', true);
+      ctx.restore();
+
+      if (targetMeta) {
+        chartState.hitTargets.push({
+          ...targetMeta,
+          y,
+          badgeX,
+          badgeW,
+          badgeY,
+          badgeH
+        });
+      }
+    }
+
+    function drawTradeChart() {
+      renderTvOverlay();
+      const canvas = document.getElementById('trade-chart-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = chartState.canvasWidth;
+      const h = chartState.canvasHeight;
+      if (w <= 0 || h <= 0) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      chartState.hitTargets = [];
+
+      const axisWidth = 86;
+      const plotRight = w - axisWidth;
+
+      // 1. Background
+      ctx.fillStyle = '#0B0F19';
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Horizontal Gridlines & Right Price Scale
+      const gridRows = 6;
+      ctx.strokeStyle = '#161F32';
+      ctx.lineWidth = 1;
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#6B7280';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= gridRows; i++) {
+        const y = 26 + ((h - 52) / gridRows) * i;
+        const p = yToPrice(y, h);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotRight, y);
+        ctx.stroke();
+
+        ctx.fillText(formatPrice(p, calcState.marketPrice).replace('$', ''), w - 8, y);
+      }
+
+      // Right Axis Divider
+      ctx.strokeStyle = '#1F2937';
+      ctx.beginPath();
+      ctx.moveTo(plotRight, 0);
+      ctx.lineTo(plotRight, h);
+      ctx.stroke();
+
+      // 3. Risk & Reward Shaded Zones
+      const metrics = lastCalcMetrics;
+      const avgEntry = metrics && metrics.avgEntry > 0 ? metrics.avgEntry : (calcState.entries[0]?.price || calcState.marketPrice);
+      const yAvg = priceToY(avgEntry, h);
+      const ySL = priceToY(calcState.slPrice, h);
+
+      // Risk Zone (Red tint between Avg Entry and SL)
+      const riskTop = Math.min(yAvg, ySL);
+      const riskHeight = Math.abs(ySL - yAvg);
+      if (riskHeight > 1) {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+        ctx.fillRect(0, riskTop, plotRight, riskHeight);
+      }
+
+      // Reward Zone (Emerald tint between Avg Entry and furthest TP)
+      const tpPrices = calcState.tps.map(t => t.price).filter(p => p > 0);
+      if (tpPrices.length > 0) {
+        const extremeTP = calcState.direction === 'LONG' ? Math.max(...tpPrices) : Math.min(...tpPrices);
+        const yTP = priceToY(extremeTP, h);
+        const rewardTop = Math.min(yAvg, yTP);
+        const rewardHeight = Math.abs(yTP - yAvg);
+        if (rewardHeight > 1) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+          ctx.fillRect(0, rewardTop, plotRight, rewardHeight);
+        }
+      }
+
+      // 4. Price Context (Only shown in full Drag Ladder mode since Split mode shows live TradingView next to it)
+      const candles = chartState.candles;
+      if (chartState.workspaceMode === 'DRAG_ONLY' && candles.length > 0) {
+        const seriesRightX = plotRight * 0.72;
+        const stepX = (seriesRightX - 18) / candles.length;
+
+        if (chartState.style === 'LINE') {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          candles.forEach((c, idx) => {
+            const cx = 18 + idx * stepX;
+            const cy = priceToY(c.close, h);
+            if (idx === 0) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+          });
+          ctx.stroke();
+        } else {
+          const candleW = Math.max(2.5, stepX * 0.58);
+          candles.forEach((c, idx) => {
+            const cx = 18 + idx * stepX;
+            const yHigh = priceToY(c.high, h);
+            const yLow = priceToY(c.low, h);
+            const yOpen = priceToY(c.open, h);
+            const yClose = priceToY(c.close, h);
+            const isBull = c.close >= c.open;
+            const col = isBull ? 'rgba(16, 185, 129, 0.32)' : 'rgba(244, 63, 94, 0.32)';
+
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, yHigh);
+            ctx.lineTo(cx, yLow);
+            ctx.stroke();
+
+            ctx.fillStyle = col;
+            const bodyTop = Math.min(yOpen, yClose);
+            const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
+            ctx.fillRect(cx - candleW / 2, bodyTop, candleW, bodyH);
+          });
+        }
+      }
+
+      // 5. Current Live Market Price Reference Line
+      if (calcState.marketPrice > 0) {
+        const yMkt = priceToY(calcState.marketPrice, h);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, yMkt);
+        ctx.lineTo(plotRight, yMkt);
+        ctx.stroke();
+        ctx.restore();
+        drawPricePill(ctx, w, yMkt, formatPrice(calcState.marketPrice, calcState.marketPrice).replace('$', ''), '#D97706', '#FFFFFF', false);
+      }
+
+      // 6. Weighted Average Entry Line (if multiple entries)
+      if (calcState.entries.length > 1 && avgEntry > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, yAvg);
+        ctx.lineTo(plotRight, yAvg);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. Draggable Take Profit Levels
+      calcState.tps.forEach((tp, idx) => {
+        if (!isFinite(tp.price) || tp.price <= 0) return;
+        const y = priceToY(tp.price, h);
+        const tpInfo = metrics?.tpBreakdown?.[idx];
+        const pnlStr = tpInfo ? ` · ${formatUSD(tpInfo.netPnl, true)}` : '';
+        const label = `TP${idx + 1} (${tp.alloc}%)${pnlStr}`;
+        drawHorizontalLevel(
+          ctx, w, y,
+          '#10B981',
+          '#064E3B',
+          label,
+          formatPrice(tp.price, calcState.marketPrice).replace('$', ''),
+          false,
+          { type: 'TP', index: idx }
+        );
+      });
+
+      // 8. Draggable Entry Levels
+      calcState.entries.forEach((entry, idx) => {
+        if (!isFinite(entry.price) || entry.price <= 0) return;
+        const y = priceToY(entry.price, h);
+        const eInfo = metrics?.entryBreakdown?.[idx];
+        const usdStr = eInfo ? ` · ${formatUSD(eInfo.usd)}` : '';
+        const label = `E${idx + 1} (${entry.alloc}%)${usdStr}`;
+        drawHorizontalLevel(
+          ctx, w, y,
+          '#38BDF8',
+          '#0C4A6E',
+          label,
+          formatPrice(entry.price, calcState.marketPrice).replace('$', ''),
+          false,
+          { type: 'ENTRY', index: idx }
+        );
+      });
+
+      // 9. Draggable Stop Loss Level
+      if (calcState.slPrice > 0) {
+        const y = priceToY(calcState.slPrice, h);
+        const riskUsd = metrics ? formatUSD(-metrics.dollarRisk) : '';
+        const label = `SL · ${riskUsd}`;
+        drawHorizontalLevel(
+          ctx, w, y,
+          '#F43F5E',
+          '#881337',
+          label,
+          formatPrice(calcState.slPrice, calcState.marketPrice).replace('$', ''),
+          false,
+          { type: 'SL', index: 0 }
+        );
+      }
+
+      // 10. Hover Crosshair
+      if (chartState.hoverY !== null && chartState.hoverY > 10 && chartState.hoverY < h - 10) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(156, 163, 175, 0.35)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, chartState.hoverY);
+        ctx.lineTo(plotRight, chartState.hoverY);
+        ctx.stroke();
+        ctx.restore();
+
+        const hoverPrice = yToPrice(chartState.hoverY, h);
+        drawPricePill(ctx, w, chartState.hoverY, formatPrice(hoverPrice, calcState.marketPrice).replace('$', ''), '#374151', '#F3F4F6', false);
+      }
+
+      ctx.restore();
+    }
+
+    function setupCanvasInteractions() {
+      const canvas = document.getElementById('trade-chart-canvas');
+      if (!canvas) return;
+
+      const getPos = (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return {
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        };
+      };
+
+      const findTargetAt = (x, y) => {
+        const threshold = 13;
+        for (let i = chartState.hitTargets.length - 1; i >= 0; i--) {
+          const t = chartState.hitTargets[i];
+          if (Math.abs(y - t.y) <= threshold) return t;
+        }
+        return null;
+      };
+
+      const onDown = (evt) => {
+        const { x, y } = getPos(evt);
+        const axisWidth = 86;
+        const target = findTargetAt(x, y);
+
+        if (target && x < chartState.canvasWidth - axisWidth) {
+          chartState.draggingTarget = { type: target.type, index: target.index };
+          canvas.style.cursor = 'ns-resize';
+          if (evt.cancelable) evt.preventDefault();
+        } else {
+          chartState.draggingTarget = 'PAN_Y';
+          chartState.dragStartY = y;
+          chartState.dragStartMin = chartState.minPrice;
+          chartState.dragStartMax = chartState.maxPrice;
+          canvas.style.cursor = 'grabbing';
+        }
+      };
+
+      const onMove = (evt) => {
+        const { x, y } = getPos(evt);
+        chartState.hoverX = x;
+        chartState.hoverY = y;
+
+        if (!chartState.draggingTarget) {
+          const target = findTargetAt(x, y);
+          canvas.style.cursor = target ? 'ns-resize' : 'crosshair';
+          drawTradeChart();
+          return;
+        }
+
+        if (evt.cancelable) evt.preventDefault();
+
+        if (chartState.draggingTarget === 'PAN_Y') {
+          const dy = y - chartState.dragStartY;
+          const span = chartState.dragStartMax - chartState.dragStartMin;
+          const usableH = Math.max(40, chartState.canvasHeight - 52);
+          const priceDelta = (dy / usableH) * span;
+          chartState.minPrice = Math.max(0.000001, chartState.dragStartMin + priceDelta);
+          chartState.maxPrice = chartState.dragStartMax + priceDelta;
+          drawTradeChart();
+          return;
+        }
+
+        const rawPrice = yToPrice(y, chartState.canvasHeight);
+        const snapped = Math.max(0.000001, snapPriceValue(rawPrice, calcState.marketPrice));
+        const { type, index } = chartState.draggingTarget;
+
+        if (type === 'SL') {
+          calcState.slPrice = snapped;
+          document.getElementById('input-sl').value = snapped;
+        } else if (type === 'ENTRY' && calcState.entries[index]) {
+          calcState.entries[index].price = snapped;
+          const inputEl = document.querySelector(`[data-entry-price="${index}"]`);
+          if (inputEl) inputEl.value = snapped;
+        } else if (type === 'TP' && calcState.tps[index]) {
+          calcState.tps[index].price = snapped;
+          const inputEl = document.querySelector(`[data-tp-price="${index}"]`);
+          if (inputEl) inputEl.value = snapped;
+        }
+
+        recalculateAll(false);
+      };
+
+      const onUp = () => {
+        chartState.draggingTarget = null;
+        canvas.style.cursor = 'crosshair';
+        drawTradeChart();
+      };
+
+      canvas.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      canvas.addEventListener('mouseleave', () => {
+        chartState.hoverY = null;
+        if (!chartState.draggingTarget) drawTradeChart();
+      });
+
+      canvas.addEventListener('wheel', (evt) => {
+        evt.preventDefault();
+        zoomChartY(evt.deltaY > 0 ? 1.12 : 0.88);
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', onDown, { passive: false });
+      canvas.addEventListener('touchmove', onMove, { passive: false });
+      canvas.addEventListener('touchend', onUp);
+    }
+
+    // =========================================================================
+    // CALCULATOR CONTROLS & PRESET HANDLERS
+    // =========================================================================
+    let pairDebounceTimer = null;
+
+    function selectTickerPreset(symbol) {
+      const preset = TICKER_PRESETS[symbol];
+      if (!preset) return;
+
+      calcState.pair = preset.pair;
+      calcState.marketPrice = preset.marketPrice;
+      calcState.slPrice = preset.slPrice;
+      calcState.entries = preset.entries.map(e => ({ ...e }));
+      calcState.tps = preset.tps.map(t => ({ ...t }));
+
+      document.getElementById('input-pair').value = preset.pair;
+      document.getElementById('input-market-price').value = preset.marketPrice;
+      document.getElementById('input-sl').value = preset.slPrice;
+
+      document.querySelectorAll('.ticker-pill').forEach(btn => {
+        if (btn.dataset.ticker === symbol) {
+          btn.className = 'ticker-pill px-2 py-1 rounded-md text-xs font-bold transition bg-[#1F2937] text-white';
+        } else {
+          btn.className = 'ticker-pill px-2 py-1 rounded-md text-xs font-bold transition text-gray-400 hover:text-white';
+        }
+      });
+
+      chartState.candles = generateSyntheticCandles(preset.marketPrice, calcState.direction);
+      renderLadderInputs();
+      recalculateAll(true);
+      initTradingViewWidget(preset.tvSymbol);
+      fetchLiveMarketPrice(preset.pair, true);
+    }
+
+    function handlePairTextChange(val) {
+      const cleaned = val.trim().toUpperCase() || 'BTC/USDT';
+      calcState.pair = cleaned;
+      recalculateAll(false);
+
+      clearTimeout(pairDebounceTimer);
+      pairDebounceTimer = setTimeout(() => {
+        const tvSym = resolveTradingViewSymbol(cleaned);
+        if (tvSym !== chartState.currentTvSymbol) {
+          initTradingViewWidget(tvSym);
+          fetchLiveMarketPrice(cleaned, true);
+        }
+      }, 600);
+    }
+
+    function handleMarketPriceChange(val) {
+      const p = parseFloat(val);
+      if (isFinite(p) && p > 0) {
+        calcState.marketPrice = p;
+        chartState.candles = generateSyntheticCandles(p, calcState.direction);
+        recalculateAll(false);
+      }
+    }
+
+    function setMarketMode(mode) {
+      calcState.marketMode = mode;
+      const spotBtn = document.getElementById('mode-spot-btn');
+      const perpBtn = document.getElementById('mode-perp-btn');
+      const levContainer = document.getElementById('leverage-container');
+      const spotHint = document.getElementById('spot-direction-hint');
+
+      if (mode === 'SPOT') {
+        spotBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold transition bg-emerald-600 text-white';
+        perpBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold transition text-gray-400 hover:text-white';
+        calcState.leverage = 1;
+        document.getElementById('input-leverage').value = 1;
+        document.getElementById('slider-leverage').value = 1;
+        levContainer.classList.add('opacity-50', 'pointer-events-none');
+        spotHint.classList.remove('hidden');
+        if (calcState.direction === 'SHORT') {
+          setDirection('LONG', true);
+          showToast('Spot mode supports Long positions only. Switched to LONG.', 'amber');
+        }
+      } else {
+        perpBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold transition bg-emerald-600 text-white';
+        spotBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold transition text-gray-400 hover:text-white';
+        levContainer.classList.remove('opacity-50', 'pointer-events-none');
+        spotHint.classList.add('hidden');
+      }
+      recalculateAll(false);
+    }
+
+    function setDirection(dir, silent = false) {
+      if (dir === 'SHORT' && calcState.marketMode === 'SPOT') {
+        if (!silent) showToast('Switch to PERP mode to plan Short trades.', 'amber');
+        return;
+      }
+
+      const prevDir = calcState.direction;
+      calcState.direction = dir;
+      const longBtn = document.getElementById('dir-long-btn');
+      const shortBtn = document.getElementById('dir-short-btn');
+
+      if (dir === 'LONG') {
+        longBtn.className = 'py-1.5 rounded-md text-xs font-bold tracking-wide transition bg-emerald-600 text-white shadow';
+        shortBtn.className = 'py-1.5 rounded-md text-xs font-bold tracking-wide transition text-gray-400 hover:text-white';
+      } else {
+        shortBtn.className = 'py-1.5 rounded-md text-xs font-bold tracking-wide transition bg-rose-600 text-white shadow';
+        longBtn.className = 'py-1.5 rounded-md text-xs font-bold tracking-wide transition text-gray-400 hover:text-white';
+      }
+
+      // Mirror SL and TPs around entry if switching direction so chart stays logical
+      if (!silent && prevDir !== dir) {
+        const ref = calcState.entries[0]?.price || calcState.marketPrice;
+        if (ref > 0) {
+          const slDist = Math.abs(ref - calcState.slPrice);
+          calcState.slPrice = snapPriceValue(dir === 'LONG' ? Math.max(0.0001, ref - slDist) : ref + slDist, ref);
+          document.getElementById('input-sl').value = calcState.slPrice;
+
+          calcState.entries = calcState.entries.map((e, i) => {
+            const d = Math.abs(ref - e.price);
+            return {
+              ...e,
+              price: i === 0 ? ref : snapPriceValue(dir === 'LONG' ? Math.max(0.0001, ref - d) : ref + d, ref)
+            };
+          });
+
+          calcState.tps = calcState.tps.map(t => {
+            const d = Math.abs(t.price - ref);
+            return {
+              ...t,
+              price: snapPriceValue(dir === 'LONG' ? ref + d : Math.max(0.0001, ref - d), ref)
+            };
+          });
+
+          renderLadderInputs();
+          chartState.candles = generateSyntheticCandles(calcState.marketPrice, dir);
+          recalculateAll(true);
+          return;
+        }
+      }
+
+      recalculateAll(false);
+    }
+
+    function setRiskMode(mode) {
+      const prevMode = calcState.riskMode;
+      calcState.riskMode = mode;
+      const pctBtn = document.getElementById('risk-mode-pct');
+      const usdBtn = document.getElementById('risk-mode-usd');
+      const symbolEl = document.getElementById('risk-unit-symbol');
+      const inputEl = document.getElementById('input-risk-value');
+
+      if (mode === 'PCT') {
+        pctBtn.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold transition bg-rose-600 text-white';
+        usdBtn.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold transition text-gray-400 hover:text-white';
+        symbolEl.textContent = '%';
+        if (prevMode === 'USD' && calcState.capital > 0) {
+          calcState.riskValue = Math.round((calcState.riskValue / calcState.capital) * 10000) / 100;
+          inputEl.value = calcState.riskValue;
+        }
+      } else {
+        usdBtn.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold transition bg-rose-600 text-white';
+        pctBtn.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold transition text-gray-400 hover:text-white';
+        symbolEl.textContent = '$';
+        if (prevMode === 'PCT' && calcState.capital > 0) {
+          calcState.riskValue = Math.round((calcState.capital * (calcState.riskValue / 100)) * 100) / 100;
+          inputEl.value = calcState.riskValue;
+        }
+      }
+      recalculateAll(false);
+    }
+
+    function handleLeverageInput(val) {
+      if (calcState.marketMode === 'SPOT') return;
+      const clamped = Math.max(1, Math.min(100, parseInt(val, 10) || 1));
+      calcState.leverage = clamped;
+      document.getElementById('input-leverage').value = clamped;
+      document.getElementById('slider-leverage').value = clamped;
+      recalculateAll(false);
+    }
+
+    function applyFeePreset(fee) {
+      calcState.feePct = fee;
+      document.getElementById('input-fee').value = fee;
+      recalculateAll(false);
+    }
+
+    function applyEntryPreset(weights) {
+      const anchor = calcState.entries[0]?.price || calcState.marketPrice || 90500;
+      const stepPct = 0.012;
+      calcState.entries = weights.map((alloc, i) => {
+        const mult = calcState.direction === 'LONG' ? (1 - i * stepPct) : (1 + i * stepPct);
+        return {
+          price: snapPriceValue(anchor * mult, anchor),
+          alloc
+        };
+      });
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function applyTPPreset(weights) {
+      const anchor = calcState.entries[0]?.price || calcState.marketPrice || 90500;
+      const baseStepPct = 0.032;
+      calcState.tps = weights.map((alloc, i) => {
+        const mult = calcState.direction === 'LONG' ? (1 + (i + 1) * baseStepPct) : (1 - (i + 1) * baseStepPct);
+        return {
+          price: snapPriceValue(Math.max(0.0001, anchor * mult), anchor),
+          alloc
+        };
+      });
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function addEntryRow() {
+      if (calcState.entries.length >= 4) {
+        showToast('Maximum 4 split entry levels supported.', 'amber');
+        return;
+      }
+      const last = calcState.entries[calcState.entries.length - 1];
+      const ref = last ? last.price : calcState.marketPrice;
+      const nextPrice = snapPriceValue(calcState.direction === 'LONG' ? ref * 0.988 : ref * 1.012, ref);
+      calcState.entries.push({ price: nextPrice, alloc: 0 });
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function removeEntryRow(idx) {
+      if (calcState.entries.length <= 1) return;
+      calcState.entries.splice(idx, 1);
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function updateEntryField(idx, field, val) {
+      const parsed = parseFloat(val);
+      if (!calcState.entries[idx]) return;
+      calcState.entries[idx][field] = isFinite(parsed) && parsed >= 0 ? parsed : 0;
+      recalculateAll(false);
+    }
+
+    function normalizeEntries() {
+      const sum = calcState.entries.reduce((acc, e) => acc + (e.alloc || 0), 0);
+      if (sum <= 0) {
+        const even = Math.floor(100 / calcState.entries.length);
+        calcState.entries.forEach((e, i) => {
+          e.alloc = i === calcState.entries.length - 1 ? 100 - even * (calcState.entries.length - 1) : even;
+        });
+      } else {
+        let running = 0;
+        calcState.entries.forEach((e, i) => {
+          if (i === calcState.entries.length - 1) {
+            e.alloc = Math.max(0, Math.round((100 - running) * 10) / 10);
+          } else {
+            e.alloc = Math.round((e.alloc / sum) * 1000) / 10;
+            running += e.alloc;
+          }
+        });
+      }
+      renderLadderInputs();
+      recalculateAll(false);
+    }
+
+    function addTPRow() {
+      if (calcState.tps.length >= 4) {
+        showToast('Maximum 4 Take Profit targets supported.', 'amber');
+        return;
+      }
+      const last = calcState.tps[calcState.tps.length - 1];
+      const ref = last ? last.price : calcState.marketPrice;
+      const nextPrice = snapPriceValue(calcState.direction === 'LONG' ? ref * 1.03 : ref * 0.97, ref);
+      calcState.tps.push({ price: nextPrice, alloc: 0 });
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function removeTPRow(idx) {
+      if (calcState.tps.length <= 1) return;
+      calcState.tps.splice(idx, 1);
+      renderLadderInputs();
+      recalculateAll(true);
+    }
+
+    function updateTPField(idx, field, val) {
+      const parsed = parseFloat(val);
+      if (!calcState.tps[idx]) return;
+      calcState.tps[idx][field] = isFinite(parsed) && parsed >= 0 ? parsed : 0;
+      recalculateAll(false);
+    }
+
+    function normalizeTPs() {
+      const sum = calcState.tps.reduce((acc, t) => acc + (t.alloc || 0), 0);
+      if (sum <= 0) {
+        const even = Math.floor(100 / calcState.tps.length);
+        calcState.tps.forEach((t, i) => {
+          t.alloc = i === calcState.tps.length - 1 ? 100 - even * (calcState.tps.length - 1) : even;
+        });
+      } else {
+        let running = 0;
+        calcState.tps.forEach((t, i) => {
+          if (i === calcState.tps.length - 1) {
+            t.alloc = Math.max(0, Math.round((100 - running) * 10) / 10);
+          } else {
+            t.alloc = Math.round((t.alloc / sum) * 1000) / 10;
+            running += t.alloc;
+          }
+        });
+      }
+      renderLadderInputs();
+      recalculateAll(false);
+    }
+
+    function renderLadderInputs() {
+      const entriesEl = document.getElementById('entries-list');
+      const tpsEl = document.getElementById('tps-list');
+
+      entriesEl.innerHTML = calcState.entries.map((e, idx) => `
+        <div class="flex items-center gap-1.5 bg-[#111827] border border-[#1F2937] rounded-lg px-2 py-1.5">
+          <span class="text-[11px] font-bold text-sky-400 w-6">E${idx + 1}</span>
+          <div class="relative flex-1">
+            <span class="absolute left-2 top-1 text-gray-500 text-xs font-mono">$</span>
+            <input type="number" data-entry-price="${idx}" value="${e.price}" step="any"
+              oninput="updateEntryField(${idx}, 'price', this.value)"
+              class="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-sky-500 focus:outline-none rounded pl-5 pr-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" />
+          </div>
+          <div class="relative w-16">
+            <input type="number" value="${e.alloc}" min="0" max="100" step="any"
+              oninput="updateEntryField(${idx}, 'alloc', this.value)"
+              class="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-sky-500 focus:outline-none rounded px-1.5 pr-4 py-0.5 text-xs font-semibold text-sky-300 text-right tabular-nums" />
+            <span class="absolute right-1.5 top-0.5 text-gray-500 text-[10px] font-mono">%</span>
+          </div>
+          ${calcState.entries.length > 1 ? `
+            <button type="button" onclick="removeEntryRow(${idx})" class="text-gray-500 hover:text-rose-400 px-1 text-xs" title="Remove Entry">&times;</button>
+          ` : '<span class="w-4"></span>'}
+        </div>
+      `).join('');
+
+      tpsEl.innerHTML = calcState.tps.map((t, idx) => `
+        <div class="flex items-center gap-1.5 bg-[#111827] border border-[#1F2937] rounded-lg px-2 py-1.5">
+          <span class="text-[11px] font-bold text-emerald-400 w-7">TP${idx + 1}</span>
+          <div class="relative flex-1">
+            <span class="absolute left-2 top-1 text-gray-500 text-xs font-mono">$</span>
+            <input type="number" data-tp-price="${idx}" value="${t.price}" step="any"
+              oninput="updateTPField(${idx}, 'price', this.value)"
+              class="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded pl-5 pr-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" />
+          </div>
+          <div class="relative w-16">
+            <input type="number" value="${t.alloc}" min="0" max="100" step="any"
+              oninput="updateTPField(${idx}, 'alloc', this.value)"
+              class="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded px-1.5 pr-4 py-0.5 text-xs font-semibold text-emerald-300 text-right tabular-nums" />
+            <span class="absolute right-1.5 top-0.5 text-gray-500 text-[10px] font-mono">%</span>
+          </div>
+          ${calcState.tps.length > 1 ? `
+            <button type="button" onclick="removeTPRow(${idx})" class="text-gray-500 hover:text-rose-400 px-1 text-xs" title="Remove TP">&times;</button>
+          ` : '<span class="w-4"></span>'}
+        </div>
+      `).join('');
+    }
+
+    function handleInputChange() {
+      calcState.capital = Math.max(0, parseFloat(document.getElementById('input-capital').value) || 0);
+      calcState.riskValue = Math.max(0, parseFloat(document.getElementById('input-risk-value').value) || 0);
+      calcState.slPrice = Math.max(0, parseFloat(document.getElementById('input-sl').value) || 0);
+      calcState.feePct = Math.max(0, parseFloat(document.getElementById('input-fee').value) || 0);
+      recalculateAll(false);
+    }
+
+    function capRiskToMaxCapital(maxSafeRiskUsd) {
+      if (calcState.riskMode === 'USD') {
+        calcState.riskValue = Math.floor(maxSafeRiskUsd * 100) / 100;
+      } else if (calcState.capital > 0) {
+        calcState.riskValue = Math.floor((maxSafeRiskUsd / calcState.capital) * 10000) / 100;
+      }
+      document.getElementById('input-risk-value').value = calcState.riskValue;
+      recalculateAll(false);
+      showToast('Risk capped so required margin fits within total capital.', 'emerald');
+    }
+
+    function copyPositionSize(type) {
+      if (!lastCalcMetrics) return;
+      if (type === 'coins') {
+        copyToClipboard(formatQty(lastCalcMetrics.totalCoins), 'Position Qty');
+      } else {
+        copyToClipboard(lastCalcMetrics.totalNotional.toFixed(2), 'Notional USD');
+      }
+    }
+
+    // =========================================================================
+    // CORE RISK-FIRST POSITION SIZING & GUARDRAILS ENGINE
+    // =========================================================================
+    function recalculateAll(autoFit = false) {
+      const baseSymbol = getBaseSymbol(calcState.pair);
+      const capital = calcState.capital;
+      const leverage = calcState.marketMode === 'SPOT' ? 1 : calcState.leverage;
+      const feeRate = (calcState.feePct || 0) / 100;
+
+      // Update header equity badge
+      document.getElementById('header-equity-badge').textContent = formatUSD(capital);
+
+      // Dollar risk calculation
+      const dollarRisk = calcState.riskMode === 'PCT'
+        ? capital * (calcState.riskValue / 100)
+        : calcState.riskValue;
+      const effectiveRiskPct = capital > 0 ? (dollarRisk / capital) * 100 : 0;
+      document.getElementById('display-dollar-risk').textContent = `(${formatUSD(dollarRisk)})`;
+
+      // Validate allocation sums
+      const entryAllocSum = calcState.entries.reduce((s, e) => s + (e.alloc || 0), 0);
+      const tpAllocSum = calcState.tps.reduce((s, t) => s + (t.alloc || 0), 0);
+
+      const entriesBadge = document.getElementById('entries-sum-badge');
+      const normEntriesBtn = document.getElementById('normalize-entries-btn');
+      entriesBadge.textContent = `${Math.round(entryAllocSum * 10) / 10}%`;
+      if (Math.abs(entryAllocSum - 100) > 0.1) {
+        entriesBadge.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-amber-500/20 text-amber-300 tabular-nums';
+        normEntriesBtn.classList.remove('hidden');
+      } else {
+        entriesBadge.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 tabular-nums';
+        normEntriesBtn.classList.add('hidden');
+      }
+
+      const tpsBadge = document.getElementById('tps-sum-badge');
+      const normTpsBtn = document.getElementById('normalize-tps-btn');
+      tpsBadge.textContent = `${Math.round(tpAllocSum * 10) / 10}%`;
+      if (Math.abs(tpAllocSum - 100) > 0.1) {
+        tpsBadge.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-amber-500/20 text-amber-300 tabular-nums';
+        normTpsBtn.classList.remove('hidden');
+      } else {
+        tpsBadge.className = 'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 tabular-nums';
+        normTpsBtn.classList.add('hidden');
+      }
+
+      // Compute USD-weighted harmonic average entry price
+      const validEntries = calcState.entries.filter(e => e.price > 0 && e.alloc > 0);
+      const normFactor = entryAllocSum > 0 ? (100 / entryAllocSum) : 1;
+
+      let denom = 0;
+      validEntries.forEach(e => {
+        const w = (e.alloc * normFactor) / 100;
+        denom += w / e.price;
+      });
+      const avgEntry = denom > 0 ? (1 / denom) : (calcState.entries[0]?.price || 0);
+
+      // Stop loss distance per coin + fees
+      const slPrice = calcState.slPrice;
+      const rawSlDiff = calcState.direction === 'LONG' ? (avgEntry - slPrice) : (slPrice - avgEntry);
+      const slPct = avgEntry > 0 ? ((slPrice - avgEntry) / avgEntry) * 100 : 0;
+
+      const slBadge = document.getElementById('sl-distance-badge');
+      slBadge.textContent = `${slPct >= 0 ? '+' : ''}${slPct.toFixed(2)}%`;
+
+      const warnings = [];
+      let totalNotional = 0;
+      let totalCoins = 0;
+
+      if (avgEntry <= 0 || slPrice <= 0) {
+        warnings.push({
+          level: 'rose',
+          text: 'Enter valid Entry and Stop Loss prices to compute position size.'
+        });
+      } else if (rawSlDiff <= 0) {
+        warnings.push({
+          level: 'rose',
+          text: calcState.direction === 'LONG'
+            ? `Invalid Stop Loss: For a LONG trade, Stop Loss (${formatPrice(slPrice, avgEntry)}) must be below Avg Entry (${formatPrice(avgEntry, avgEntry)}).`
+            : `Invalid Stop Loss: For a SHORT trade, Stop Loss (${formatPrice(slPrice, avgEntry)}) must be above Avg Entry (${formatPrice(avgEntry, avgEntry)}).`
+        });
+      } else {
+        // Loss per $1 of notional including round-trip entry + SL exit fees
+        const priceRiskFraction = rawSlDiff / avgEntry;
+        const feeRiskFraction = feeRate * (1 + (slPrice / avgEntry));
+        const totalLossPerNotionalDollar = priceRiskFraction + feeRiskFraction;
+
+        totalNotional = totalLossPerNotionalDollar > 0 ? (dollarRisk / totalLossPerNotionalDollar) : 0;
+        totalCoins = avgEntry > 0 ? (totalNotional / avgEntry) : 0;
+      }
+
+      const requiredMargin = leverage > 0 ? (totalNotional / leverage) : totalNotional;
+      const marginPctOfCapital = capital > 0 ? (requiredMargin / capital) * 100 : 0;
+
+      // Estimated Isolated Liquidation Price (with ~0.5% maintenance margin buffer)
+      const maintMargin = 0.005;
+      let estLiqPrice = null;
+      if (calcState.marketMode === 'PERPETUAL' && avgEntry > 0 && leverage > 1) {
+        estLiqPrice = calcState.direction === 'LONG'
+          ? avgEntry * (1 - (1 / leverage) + maintMargin)
+          : avgEntry * (1 + (1 / leverage) - maintMargin);
+      }
+
+      // Entry breakdown
+      const entryBreakdown = calcState.entries.map((e, idx) => {
+        const weight = entryAllocSum > 0 ? (e.alloc / entryAllocSum) : 0;
+        const usd = totalNotional * weight;
+        const coins = e.price > 0 ? usd / e.price : 0;
+        return {
+          index: idx + 1,
+          price: e.price,
+          alloc: e.alloc,
+          usd,
+          coins
+        };
+      });
+
+      // Take profit breakdown & blended net profit
+      const tpNormFactor = tpAllocSum > 0 ? (100 / tpAllocSum) : 1;
+      let totalNetProfit = 0;
+
+      const tpBreakdown = calcState.tps.map((t, idx) => {
+        const weight = tpAllocSum > 0 ? ((t.alloc * tpNormFactor) / 100) : 0;
+        const sliceCoins = totalCoins * weight;
+        const sliceNotionalEntry = sliceCoins * avgEntry;
+        const sliceNotionalExit = sliceCoins * t.price;
+        const grossPnl = calcState.direction === 'LONG'
+          ? (t.price - avgEntry) * sliceCoins
+          : (avgEntry - t.price) * sliceCoins;
+        const fees = (sliceNotionalEntry + sliceNotionalExit) * feeRate;
+        const netPnl = grossPnl - fees;
+        const rMultiple = dollarRisk > 0 ? (netPnl / dollarRisk) : 0;
+
+        if (totalCoins > 0 && t.price > 0) {
+          totalNetProfit += netPnl;
+        }
+
+        return {
+          index: idx + 1,
+          price: t.price,
+          alloc: t.alloc,
+          coins: sliceCoins,
+          netPnl,
+          rMultiple
+        };
+      });
+
+      const blendedRR = dollarRisk > 0 ? (totalNetProfit / dollarRisk) : 0;
+
+      // Risk Management Guardrails
+      if (estLiqPrice !== null && slPrice > 0 && rawSlDiff > 0) {
+        const liqBeforeSl = calcState.direction === 'LONG'
+          ? estLiqPrice >= slPrice
+          : estLiqPrice <= slPrice;
+        if (liqBeforeSl) {
+          warnings.push({
+            level: 'rose',
+            text: `Liquidation Guardrail: At ${leverage}x leverage, est. liquidation (${formatPrice(estLiqPrice, avgEntry)}) triggers BEFORE your Stop Loss (${formatPrice(slPrice, avgEntry)}). Reduce leverage!`
+          });
+        }
+      }
+
+      if (capital > 0 && requiredMargin > capital && totalNotional > 0) {
+        const maxSafeNotional = capital * leverage;
+        const ratio = maxSafeNotional / totalNotional;
+        const maxSafeRisk = dollarRisk * ratio;
+        warnings.push({
+          level: 'amber',
+          text: `Margin Exceeds Capital: Required margin (${formatUSD(requiredMargin)}) is ${marginPctOfCapital.toFixed(0)}% of your ${formatUSD(capital)} capital.`,
+          actionLabel: `Cap Risk to ${formatUSD(maxSafeRisk)}`,
+          actionFn: () => capRiskToMaxCapital(maxSafeRisk)
+        });
+      }
+
+      if (effectiveRiskPct > 3.0) {
+        warnings.push({
+          level: 'amber',
+          text: `High Account Risk: Risking ${effectiveRiskPct.toFixed(2)}% of capital on a single setup exceeds standard 1%–2% capital preservation limits.`
+        });
+      }
+
+      if (totalCoins > 0 && blendedRR > 0 && blendedRR < 1.5) {
+        warnings.push({
+          level: 'amber',
+          text: `Low Reward-to-Risk (${blendedRR.toFixed(2)}R): Drag your TP lines higher or tighten your SL to achieve at least 1.5R–2.0R.`
+        });
+      }
+
+      // Store computed metrics
+      lastCalcMetrics = {
+        baseSymbol,
+        avgEntry,
+        totalCoins,
+        totalNotional,
+        requiredMargin,
+        marginPctOfCapital,
+        dollarRisk,
+        effectiveRiskPct,
+        estLiqPrice,
+        totalNetProfit,
+        blendedRR,
+        entryBreakdown,
+        tpBreakdown
+      };
+
+      // Update Summary DOM
+      document.getElementById('metric-coins').textContent = `${formatQty(totalCoins)} ${baseSymbol}`;
+      document.getElementById('metric-notional').textContent = `${formatUSD(totalNotional)} Notional`;
+      document.getElementById('metric-leverage-tag').textContent = calcState.marketMode === 'SPOT' ? 'SPOT 1x' : `${leverage}x`;
+      document.getElementById('metric-margin').textContent = formatUSD(requiredMargin);
+      document.getElementById('metric-margin-pct').textContent = `${marginPctOfCapital.toFixed(1)}% of Capital`;
+      document.getElementById('metric-risk-pct').textContent = `${effectiveRiskPct.toFixed(2)}%`;
+      document.getElementById('metric-risk-usd').textContent = formatUSD(-dollarRisk);
+      document.getElementById('metric-liq').textContent = estLiqPrice
+        ? `Est. Liq: ${formatPrice(estLiqPrice, avgEntry)}`
+        : 'Est. Liq: None (1x)';
+
+      const netProfitEl = document.getElementById('metric-net-profit');
+      netProfitEl.textContent = formatUSD(totalNetProfit, true);
+      netProfitEl.className = `text-sm font-bold tabular-nums ${totalNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const rrEl = document.getElementById('metric-rr');
+      rrEl.textContent = `${blendedRR.toFixed(2)} R`;
+      rrEl.className = `text-sm font-bold tabular-nums ${blendedRR >= 1.5 ? 'text-emerald-400' : blendedRR > 0 ? 'text-amber-400' : 'text-rose-400'}`;
+
+      document.getElementById('metric-avg-entry-mini').textContent = `Avg: ${formatPrice(avgEntry, avgEntry)}`;
+
+      renderCompactBreakdowns(entryBreakdown, tpBreakdown, baseSymbol);
+      renderGuardrails(warnings);
+
+      if (autoFit) {
+        autoFitChart(false);
+      }
+      drawTradeChart();
+    }
+
+    function renderCompactBreakdowns(entryBreakdown, tpBreakdown, baseSymbol) {
+      const entriesContainer = document.getElementById('compact-entries-breakdown');
+      const tpsContainer = document.getElementById('compact-tps-breakdown');
+
+      entriesContainer.innerHTML = entryBreakdown.map(e => `
+        <div class="flex items-center justify-between bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-[#1F2937]/70">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sky-400 font-bold">E${e.index}</span>
+            <span class="text-gray-300">${formatPrice(e.price, e.price)}</span>
+            <span class="text-gray-500 text-[10px]">(${e.alloc}%)</span>
+          </div>
+          <div class="text-right">
+            <span class="text-white font-semibold">${formatQty(e.coins)} ${baseSymbol}</span>
+            <span class="text-gray-500 text-[10px] ml-1">${formatUSD(e.usd)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      tpsContainer.innerHTML = tpBreakdown.map(t => `
+        <div class="flex items-center justify-between bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-[#1F2937]/70">
+          <div class="flex items-center gap-1.5">
+            <span class="text-emerald-400 font-bold">TP${t.index}</span>
+            <span class="text-gray-300">${formatPrice(t.price, t.price)}</span>
+            <span class="text-gray-500 text-[10px]">(${t.alloc}%)</span>
+          </div>
+          <div class="text-right">
+            <span class="${t.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${formatUSD(t.netPnl, true)}</span>
+            <span class="text-gray-400 text-[10px] ml-1">(${t.rMultiple.toFixed(1)}R)</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderGuardrails(warnings) {
+      const container = document.getElementById('guardrails-container');
+      if (!warnings.length) {
+        container.innerHTML = `
+          <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-emerald-300">
+            <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Risk Guardrails Passed — Margin, SL &amp; R:R are within safe parameters.</span>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = warnings.map((w, i) => {
+        const isRose = w.level === 'rose';
+        const boxClass = isRose
+          ? 'bg-rose-500/10 border-rose-500/40 text-rose-200'
+          : 'bg-amber-500/10 border-amber-500/40 text-amber-200';
+        return `
+          <div class="${boxClass} border rounded-xl px-3.5 py-2.5 text-xs space-y-2">
+            <div class="flex items-start gap-2">
+              <svg class="w-4 h-4 shrink-0 mt-0.5 ${isRose ? 'text-rose-400' : 'text-amber-400'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              <span class="leading-relaxed">${w.text}</span>
+            </div>
+            ${w.actionLabel ? `
+              <button type="button" id="guardrail-action-${i}" class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-100 font-semibold text-[11px] transition">
+                ${w.actionLabel}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      warnings.forEach((w, i) => {
+        if (w.actionFn) {
+          const btn = document.getElementById(`guardrail-action-${i}`);
+          if (btn) btn.onclick = w.actionFn;
+        }
+      });
+    }
+
+    // =========================================================================
+    // PERSISTENT TRADE JOURNAL & RECORD REVIEW
+    // =========================================================================
+    function loadJournalFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            journalEntries = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not read journal from localStorage:', e);
+      }
+      seedSampleTrades();
+    }
+
+    function saveJournalToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(journalEntries));
+      } catch (e) {
+        console.warn('Could not save journal to localStorage:', e);
+      }
+      updateHeaderBadges();
+    }
+
+    function seedSampleTrades() {
+      journalEntries = [
+        {
+          id: 'sample-1',
+          isSample: true,
+          createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+          pair: 'BTC/USDT',
+          marketMode: 'PERPETUAL',
+          direction: 'LONG',
+          leverage: 5,
+          capital: 10000,
+          riskMode: 'PCT',
+          riskValue: 1.0,
+          feePct: 0.05,
+          marketPrice: 89400,
+          slPrice: 87600,
+          entries: [{ price: 89400, alloc: 60 }, { price: 88500, alloc: 40 }],
+          tps: [{ price: 92200, alloc: 50 }, { price: 94800, alloc: 50 }],
+          avgEntry: 89038.2,
+          totalCoins: 0.0654,
+          totalNotional: 5823.1,
+          requiredMargin: 1164.62,
+          dollarRisk: 100,
+          projectedNetProfit: 274.5,
+          blendedRR: 2.75,
+          status: 'Won',
+          realizedPnl: 268.4,
+          notes: '4H demand retest + funding reset; scaled out cleanly at TP1 & TP2.'
+        },
+        {
+          id: 'sample-2',
+          isSample: true,
+          createdAt: new Date(Date.now() - 3600000 * 9).toISOString(),
+          pair: 'SOL/USDT',
+          marketMode: 'SPOT',
+          direction: 'LONG',
+          leverage: 1,
+          capital: 10000,
+          riskMode: 'PCT',
+          riskValue: 1.5,
+          feePct: 0.05,
+          marketPrice: 185.0,
+          slPrice: 176.5,
+          entries: [{ price: 185.0, alloc: 50 }, { price: 181.0, alloc: 50 }],
+          tps: [{ price: 196.0, alloc: 50 }, { price: 208.0, alloc: 50 }],
+          avgEntry: 182.98,
+          totalCoins: 22.51,
+          totalNotional: 4118.88,
+          requiredMargin: 4118.88,
+          dollarRisk: 150,
+          projectedNetProfit: 421.8,
+          blendedRR: 2.81,
+          status: 'Active',
+          realizedPnl: 0,
+          notes: 'Spot swing ladder above daily breakout structure.'
+        }
+      ];
+      saveJournalToStorage();
+    }
+
+    function updateHeaderBadges() {
+      const badge = document.getElementById('journal-count-badge');
+      if (badge) badge.textContent = journalEntries.length;
+    }
+
+    function saveTradeToJournal() {
+      if (!lastCalcMetrics || lastCalcMetrics.totalCoins <= 0) {
+        showToast('Fix entry/stop-loss inputs so position size is valid before logging.', 'rose');
+        return;
+      }
+
+      const notes = document.getElementById('input-journal-notes').value.trim();
+      const status = document.getElementById('input-journal-status').value;
+
+      const record = {
+        id: 'trade-' + Date.now(),
+        isSample: false,
+        createdAt: new Date().toISOString(),
+        pair: calcState.pair,
+        marketMode: calcState.marketMode,
+        direction: calcState.direction,
+        leverage: calcState.marketMode === 'SPOT' ? 1 : calcState.leverage,
+        capital: calcState.capital,
+        riskMode: calcState.riskMode,
+        riskValue: calcState.riskValue,
+        feePct: calcState.feePct,
+        marketPrice: calcState.marketPrice,
+        slPrice: calcState.slPrice,
+        entries: calcState.entries.map(e => ({ ...e })),
+        tps: calcState.tps.map(t => ({ ...t })),
+        avgEntry: lastCalcMetrics.avgEntry,
+        totalCoins: lastCalcMetrics.totalCoins,
+        totalNotional: lastCalcMetrics.totalNotional,
+        requiredMargin: lastCalcMetrics.requiredMargin,
+        dollarRisk: lastCalcMetrics.dollarRisk,
+        projectedNetProfit: lastCalcMetrics.totalNetProfit,
+        blendedRR: lastCalcMetrics.blendedRR,
+        status,
+        realizedPnl: 0,
+        notes
+      };
+
+      journalEntries.unshift(record);
+      saveJournalToStorage();
+      document.getElementById('input-journal-notes').value = '';
+      showToast(`Logged ${record.pair} ${record.direction} setup to Trade Journal!`, 'emerald');
+    }
+
+    function setJournalStatusFilter(status) {
+      journalStatusFilter = status;
+      document.querySelectorAll('.j-status-pill').forEach(btn => {
+        if (btn.dataset.status === status) {
+          btn.className = 'j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white';
+        } else {
+          btn.className = 'j-status-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F19] text-gray-400 hover:text-white';
+        }
+      });
+      renderJournal();
+    }
+
+    function updateTradeStatus(id, newStatus) {
+      const entry = journalEntries.find(t => t.id === id);
+      if (!entry) return;
+      entry.status = newStatus;
+      if (newStatus === 'Lost' && (!entry.realizedPnl || entry.realizedPnl === 0)) {
+        entry.realizedPnl = -Math.round(entry.dollarRisk * 100) / 100;
+      } else if (newStatus === 'Won' && (!entry.realizedPnl || entry.realizedPnl === 0)) {
+        entry.realizedPnl = Math.round(entry.projectedNetProfit * 100) / 100;
+      } else if (newStatus === 'Breakeven') {
+        entry.realizedPnl = 0;
+      }
+      saveJournalToStorage();
+      renderJournal();
+      showToast(`Updated ${entry.pair} status to ${newStatus}`, 'emerald');
+    }
+
+    function updateTradeRealizedPnl(id, val) {
+      const entry = journalEntries.find(t => t.id === id);
+      if (!entry) return;
+      const num = parseFloat(val);
+      entry.realizedPnl = isFinite(num) ? num : 0;
+      saveJournalToStorage();
+      renderJournal();
+    }
+
+    function deleteTradeEntry(id) {
+      openConfirmModal(
+        'Delete Trade Record',
+        'Are you sure you want to permanently remove this setup from your journal?',
+        () => {
+          journalEntries = journalEntries.filter(t => t.id !== id);
+          saveJournalToStorage();
+          renderJournal();
+          showToast('Trade record deleted.', 'amber');
+        }
+      );
+    }
+
+    function clearSampleEntries() {
+      journalEntries = journalEntries.filter(t => !t.isSample);
+      saveJournalToStorage();
+      renderJournal();
+      showToast('Cleared sample journal entries.', 'emerald');
+    }
+
+    function loadTradeIntoCalculator(id) {
+      const trade = journalEntries.find(t => t.id === id);
+      if (!trade) return;
+
+      calcState.pair = trade.pair;
+      calcState.marketMode = trade.marketMode;
+      calcState.direction = trade.direction;
+      calcState.leverage = trade.leverage || 1;
+      calcState.capital = trade.capital;
+      calcState.riskMode = trade.riskMode || 'PCT';
+      calcState.riskValue = trade.riskValue;
+      calcState.feePct = trade.feePct ?? 0.05;
+      calcState.marketPrice = trade.marketPrice || trade.avgEntry;
+      calcState.slPrice = trade.slPrice;
+      calcState.entries = trade.entries.map(e => ({ ...e }));
+      calcState.tps = trade.tps.map(t => ({ ...t }));
+
+      document.getElementById('input-pair').value = calcState.pair;
+      document.getElementById('input-capital').value = calcState.capital;
+      document.getElementById('input-risk-value').value = calcState.riskValue;
+      document.getElementById('input-leverage').value = calcState.leverage;
+      document.getElementById('slider-leverage').value = calcState.leverage;
+      document.getElementById('input-fee').value = calcState.feePct;
+      document.getElementById('input-market-price').value = calcState.marketPrice;
+      document.getElementById('input-sl').value = calcState.slPrice;
+
+      chartState.candles = generateSyntheticCandles(calcState.marketPrice, calcState.direction);
+      setMarketMode(calcState.marketMode);
+      setDirection(calcState.direction, true);
+      setRiskMode(calcState.riskMode);
+      renderLadderInputs();
+      switchTab('calculator');
+      recalculateAll(true);
+      initTradingViewWidget(resolveTradingViewSymbol(calcState.pair));
+      showToast(`Loaded ${calcState.pair} setup into chart calculator!`, 'emerald');
+    }
+
+    function exportJournal(format) {
+      if (!journalEntries.length) {
+        showToast('No journal entries to export.', 'amber');
+        return;
+      }
+
+      let content = '';
+      let mime = 'application/json';
+      let filename = `riskfirst-journal-${new Date().toISOString().slice(0, 10)}.json`;
+
+      if (format === 'json') {
+        content = JSON.stringify(journalEntries, null, 2);
+      } else {
+        mime = 'text/csv';
+        filename = `riskfirst-journal-${new Date().toISOString().slice(0, 10)}.csv`;
+        const headers = ['Date', 'Pair', 'Market', 'Direction', 'Leverage', 'AvgEntry', 'StopLoss', 'Qty', 'NotionalUSD', 'RiskUSD', 'PlannedRR', 'Status', 'RealizedPnL', 'Notes'];
+        const rows = journalEntries.map(t => [
+          t.createdAt,
+          t.pair,
+          t.marketMode,
+          t.direction,
+          t.leverage,
+          t.avgEntry,
+          t.slPrice,
+          t.totalCoins,
+          t.totalNotional,
+          t.dollarRisk,
+          t.blendedRR,
+          t.status,
+          t.realizedPnl || 0,
+          `"${(t.notes || '').replace(/"/g, '""')}"`
+        ].join(','));
+        content = [headers.join(','), ...rows].join('\n');
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${journalEntries.length} records (${format.toUpperCase()}).`, 'emerald');
+    }
+
+    function renderJournal() {
+      const hasSamples = journalEntries.some(t => t.isSample);
+      const sampleBanner = document.getElementById('sample-banner');
+      if (hasSamples) sampleBanner.classList.remove('hidden');
+      else sampleBanner.classList.add('hidden');
+
+      // Summary Stats
+      const activeCount = journalEntries.filter(t => t.status === 'Active').length;
+      const closedTrades = journalEntries.filter(t => ['Won', 'Lost', 'Breakeven'].includes(t.status));
+      const wonCount = closedTrades.filter(t => t.status === 'Won').length;
+      const winRate = closedTrades.length > 0 ? (wonCount / closedTrades.length) * 100 : 0;
+      const netPnl = closedTrades.reduce((s, t) => s + (Number(t.realizedPnl) || 0), 0);
+      const avgRR = journalEntries.length > 0
+        ? journalEntries.reduce((s, t) => s + (Number(t.blendedRR) || 0), 0) / journalEntries.length
+        : 0;
+
+      document.getElementById('stat-total-setups').textContent = journalEntries.length;
+      document.getElementById('stat-active-trades').textContent = activeCount;
+      document.getElementById('stat-win-rate').textContent = `${winRate.toFixed(1)}%`;
+
+      const pnlEl = document.getElementById('stat-net-pnl');
+      pnlEl.textContent = formatUSD(netPnl, true);
+      pnlEl.className = `text-xl font-bold tabular-nums ${netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('stat-avg-rr').textContent = `${avgRR.toFixed(2)} R`;
+
+      // Filtering
+      const marketFilter = document.getElementById('journal-market-filter').value;
+      const searchQ = document.getElementById('journal-search-input').value.trim().toLowerCase();
+
+      const filtered = journalEntries.filter(t => {
+        if (journalStatusFilter !== 'All' && t.status !== journalStatusFilter) return false;
+        if (marketFilter !== 'All' && t.marketMode !== marketFilter) return false;
+        if (searchQ) {
+          const hay = `${t.pair} ${t.notes || ''} ${t.direction} ${t.status}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('journal-entries-list');
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-10 text-center">
+            <p class="text-sm text-gray-400 mb-3">No trade journal records match your current filters.</p>
+            <button type="button" onclick="switchTab('calculator')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+              Plan a New Setup on Chart
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const statusColors = {
+        Planned: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        Active: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        Won: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        Lost: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        Breakeven: 'bg-gray-500/15 text-gray-300 border-gray-500/30'
+      };
+
+      listEl.innerHTML = filtered.map(t => {
+        const base = getBaseSymbol(t.pair);
+        const dateStr = new Date(t.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const dirBadge = t.direction === 'LONG'
+          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+
+        return `
+          <div class="bg-[#111827] border border-[#1F2937] rounded-xl p-4 sm:p-5 space-y-3.5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-base font-bold text-white">${t.pair}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold border ${dirBadge}">${t.direction}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-[#0B0F19] border border-[#1F2937] text-gray-300">
+                  ${t.marketMode === 'SPOT' ? 'SPOT 1x' : `PERP ${t.leverage}x`}
+                </span>
+                ${t.isSample ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/15 text-amber-300">Sample</span>' : ''}
+                <span class="text-xs text-gray-500 ml-1">${dateStr}</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <select onchange="updateTradeStatus('${t.id}', this.value)"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-[#0B0F19] focus:outline-none ${statusColors[t.status] || statusColors.Planned}">
+                  ${['Planned', 'Active', 'Won', 'Lost', 'Breakeven'].map(st => `
+                    <option value="${st}" ${t.status === st ? 'selected' : ''}>${st}</option>
+                  `).join('')}
+                </select>
+
+                <button type="button" onclick="loadTradeIntoCalculator('${t.id}')" class="px-2.5 py-1 rounded-lg bg-[#1F2937] hover:bg-emerald-600/30 text-emerald-300 text-xs font-medium transition">
+                  Load to Chart
+                </button>
+                <button type="button" onclick="deleteTradeEntry('${t.id}')" class="px-2 py-1 rounded-lg bg-[#0B0F19] hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 text-xs transition" title="Delete Record">
+                  &times;
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs tabular-nums">
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <div class="text-[11px] text-gray-400">Position Size</div>
+                <div class="font-bold text-white mt-0.5">${formatQty(t.totalCoins)} ${base}</div>
+                <div class="text-[11px] text-gray-500">${formatUSD(t.totalNotional)}</div>
+              </div>
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <div class="text-[11px] text-gray-400">Avg Entry</div>
+                <div class="font-bold text-sky-400 mt-0.5">${formatPrice(t.avgEntry, t.avgEntry)}</div>
+                <div class="text-[11px] text-gray-500">${t.entries.length} split(s)</div>
+              </div>
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <div class="text-[11px] text-gray-400">Stop Loss</div>
+                <div class="font-bold text-rose-400 mt-0.5">${formatPrice(t.slPrice, t.avgEntry)}</div>
+                <div class="text-[11px] text-gray-500">Risk: ${formatUSD(t.dollarRisk)}</div>
+              </div>
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <div class="text-[11px] text-gray-400">Target Profit</div>
+                <div class="font-bold text-emerald-400 mt-0.5">${formatUSD(t.projectedNetProfit, true)}</div>
+                <div class="text-[11px] text-gray-500">${Number(t.blendedRR).toFixed(2)} R</div>
+              </div>
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <div class="text-[11px] text-gray-400">Margin Used</div>
+                <div class="font-bold text-white mt-0.5">${formatUSD(t.requiredMargin)}</div>
+                <div class="text-[11px] text-gray-500">Cap: ${formatUSD(t.capital)}</div>
+              </div>
+              <div class="bg-[#0B0F19] p-2.5 rounded-lg border border-[#1F2937]">
+                <label class="text-[11px] text-gray-400 block">Realized PnL ($)</label>
+                <input type="number" step="any" value="${t.realizedPnl ?? 0}"
+                  onchange="updateTradeRealizedPnl('${t.id}', this.value)"
+                  class="w-full mt-0.5 bg-[#111827] border border-[#1F2937] focus:border-emerald-500 focus:outline-none rounded px-2 py-0.5 text-xs font-bold ${(t.realizedPnl || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'} tabular-nums" />
+              </div>
+            </div>
+
+            ${t.notes ? `
+              <div class="text-xs text-gray-300 bg-[#0B0F19]/60 border border-[#1F2937]/70 rounded-lg px-3 py-2">
+                <span class="text-gray-500 font-semibold mr-1.5">Notes:</span>${t.notes}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // BOOTSTRAP APPLICATION
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      drawTradeChart();
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadJournalFromStorage();
+      updateHeaderBadges();
+      chartState.candles = generateSyntheticCandles(calcState.marketPrice, calcState.direction);
+      setMarketMode(calcState.marketMode);
+      setDirection(calcState.direction, true);
+      setRiskMode(calcState.riskMode);
+      renderLadderInputs();
+      setupCanvasInteractions();
+      setupTvOverlayInteractions();
+      setChartWorkspaceMode('OVERLAY');
+      recalculateAll(true);
+      initTradingViewWidget(TICKER_PRESETS.BTC.tvSymbol);
+      fetchLiveMarketPrice(calcState.pair, true);
+    });
+  </script>
+</body>
+</html>
