@@ -1,4 +1,3 @@
-[riskfirst_readme.md](https://github.com/user-attachments/files/35972027/riskfirst_readme.md)
 # RiskFirst v2 — Visual Crypto Position Size Calculator & Trade Journal
 
 **RiskFirst v2** is a single-file, zero-dependency crypto trading planner and trade journal built around **capital preservation first**. Instead of guessing position sizes or manually calculating split orders, you define your account equity, maximum dollar/percentage risk, and leverage—then drag your **Entries (`E1–E4`)**, **Stop Loss (`SL`)**, and **Take Profits (`TP1–TP4`)** directly over a real-time TradingView chart.
